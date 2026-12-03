@@ -324,7 +324,7 @@ const isAndroid = /Android/i.test(navigator.userAgent);
 
 function navUrl(s) {
   const label = encodeURIComponent(`Rossmann ${s.n}, ${s.street}, ${s.city}`);
-  if (isIOS) return `https://maps.apple.com/?daddr=${s.lat},${s.lng}&q=${label}&dirflg=d`;
+  //if (isIOS) return `https://maps.apple.com/?daddr=${s.lat},${s.lng}&q=${label}&dirflg=d`;
   if (isAndroid) return `geo:${s.lat},${s.lng}?q=${s.lat},${s.lng}(${label})`;
   return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; // komputer
 }
