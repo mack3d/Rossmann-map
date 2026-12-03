@@ -10,3 +10,15 @@
   to = "/.netlify/functions/shops"
   status = 200
   force = true
+
+# service worker i manifest muszą się odświeżać, żeby aktualizacje trafiały do telefonów
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "no-cache"
