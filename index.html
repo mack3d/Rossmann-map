@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sklepy Rossmann</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  body { font: 14px/1.4 system-ui, sans-serif; }
+  .pill {
+    position: absolute; z-index: 1000; background: #fff; color: #222;
+    padding: 6px 12px; border-radius: 16px; box-shadow: 0 1px 6px rgba(0,0,0,.3);
+  }
+  #status { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); }
+  #status.hide { display: none; }
+  #filterBtn {
+    top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px;
+    border: 0; font: inherit; font-weight: 600; color: #fff; background: #c8102e; cursor: pointer;
+  }
+  .pin { background: none; border: 0; }
+
+  #modal {
+    position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.5);
+    display: none; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box;
+  }
+  #modal.open { display: flex; }
+  .box {
+    background: #fff; color: #222; border-radius: 12px; padding: 16px;
+    width: 100%; max-width: 460px; box-sizing: border-box;
+    max-height: 100%; display: flex; flex-direction: column;
+  }
+  .box h2 { margin: 0 0 8px; font-size: 18px; }
+  textarea {
+    width: 100%; height: 110px; box-sizing: border-box; padding: 8px;
+    font: 16px/1.4 ui-monospace, monospace; /* 16px – iOS nie przybliża */
+    border: 1px solid #bbb; border-radius: 8px; resize: vertical;
+  }
+  .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .row button, .popup button.donebtn {
+    flex: 1; padding: 10px; font: inherit; font-weight: 600; border-radius: 8px;
+    border: 1px solid #c8102e; background: #fff; color: #c8102e; cursor: pointer;
+  }
+  .row button.primary { background: #c8102e; color: #fff; }
+  #info { margin-top: 6px; color: #555; font-size: 13px; min-height: 1em; }
+  #summary { margin: 12px 0 4px; font-weight: 600; }
+  #list { overflow-y: auto; flex: 1; min-height: 80px; border-top: 1px solid #eee; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  .item label { flex: 1; display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+  .item input[type=checkbox] { width: 22px; height: 22px; accent-color: #1a9c3c; flex: none; }
+  .item .txt { min-width: 0; }
+  .item .num { font-weight: 700; }
+  .item .addr { color: #666; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.done .num { color: #1a9c3c; }
+  .item.missing .addr { color: #c8102e; }
+  .item .rm {
+    flex: none; width: 36px; height: 36px; border: 0; background: none;
+    font-size: 20px; color: #888; cursor: pointer;
+  }
+  [hidden] { display: none !important; }
+  #preview { height: 240px; }
+  #previewInfo { margin-top: 6px; font-size: 13px; color: #555; max-height: 120px; overflow-y: auto; }
+  #previewInfo .warn { color: #c8102e; }
+  .box.previewing #summary, .box.previewing #list, .box.previewing .bottom { display: none; }
+  .empty { color: #777; padding: 12px 0; }
+  .item .task { font-size: 13px; margin-top: 2px; }
+  .item .warn { color: #c8102e; font-size: 12px; }
+  .popup .ptask { margin-top: 6px; }
+
+  .popup b { color: #c8102e; }
+  .popup a.nav {
+    display: block; margin-top: 8px; padding: 10px 12px; text-align: center;
+    background: #c8102e; color: #fff; font-weight: 600; text-decoration: none; border-radius: 8px;
+  }
+  .popup button.donebtn { display: block; width: 100%; margin-top: 6px; border-color: #1a9c3c; color: #1a9c3c; }
+  .popup button.donebtn.undo { background: #1a9c3c; color: #fff; }
+</style>
+</head>
+<body>
+<div id="status" class="pill">Ładowanie sklepów…</div>
+<button id="filterBtn" class="pill">Lista sklepów</button>
+<div id="map"></div>
+
+<div id="modal">
+  <div class="box">
+    <h2>Lista sklepów</h2>
+    <div style="color:#666;font-size:12px;margin-bottom:6px">Numery i oznaczenia „zrobiony" są automatycznie usuwane po 5 dniach.</div>
+    <div id="stageInput">
+      <textarea id="numbers" placeholder="Wklej tekst z numerami sklepów i opisem zadań"></textarea>
+      <div class="row"><button id="analyze" class="primary">Analizuj tekst</button></div>
+      <div id="info"></div>
+    </div>
+    <div id="stagePreview" hidden>
+      <div style="color:#555;margin-bottom:6px">Sprawdź i popraw. Jedna linia = jeden sklep: <b>numer Miasto - zadanie</b>. Możesz dopisać lub usunąć dowolne linie.</div>
+      <textarea id="preview" spellcheck="false"></textarea>
+      <div id="previewInfo"></div>
+      <div class="row">
+        <button id="confirm" class="primary">Zatwierdź i dodaj</button>
+        <button id="back">Wstecz</button>
+      </div>
+    </div>
+    <div id="summary"></div>
+    <div id="list"></div>
+    <div class="row bottom">
+      <button id="undoAll">Odznacz wszystkie</button>
+      <button id="clear">Wyczyść listę</button>
+      <button id="close" class="primary">Zamknij</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const CACHE_KEY = 'rossmann-shops-v2';
+const STATE_KEY = 'rossmann-state-v2';
+const OLD_FILTER_KEY = 'rossmann-filter-v1';
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Dzisiejsza data w Polsce (YYYY-MM-DD) – cache ważny do końca dnia
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+
+function readCache() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch { return null; }
+}
+function writeCache(shops) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ date: today(), shops })); } catch {}
+}
+
+// Zostawiamy tylko pola potrzebne do mapy (mniejszy cache)
+function slim(raw) {
+  const list = Array.isArray(raw) ? raw : raw.data || [];
+  return list
+    .filter(s => s.shopLocation && s.shopLocation.latitude && s.shopLocation.longitude)
+    .map(s => ({
+      n: s.shopNumber,
+      lat: s.shopLocation.latitude,
+      lng: s.shopLocation.longitude,
+      city: s.address?.city || '',
+      street: s.address?.street || '',
+      zip: s.address?.postCode || ''
+    }));
+}
+
+// Lista sklepów jest pobierana z serwera jednym zapytaniem (/api/shops).
+// Serwer trzyma wspólną listę dla wszystkich użytkowników i odświeża ją raz dziennie.
+// Dodatkowo każdy telefon zapamiętuje ją do końca dnia, żeby nie pobierać jej przy każdym otwarciu.
+async function getShops() {
+  const cached = readCache();
+  if (cached && cached.date === today()) return { shops: cached.shops, stale: false, error: '' };
+  try {
+    const res = await fetch('/api/shops');
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).error || ''; } catch {}
+      throw new Error('HTTP ' + res.status + (detail ? ' (' + detail + ')' : ''));
+    }
+    const data = await res.json();
+    const shops = data.shops || [];
+    if (!shops.length) throw new Error('Pusta lista');
+    const stale = !!data.stale || data.date !== today();
+    if (!stale) writeCache(shops); // cache tylko aktualnej, kompletnej listy
+    return { shops, stale, error: data.error || '' };
+  } catch (e) {
+    if (cached) return { shops: cached.shops, stale: true, error: e.message }; // awaryjnie: starsza kopia z telefonu
+    throw e;
+  }
+}
+
+// --- stan użytkownika: lista numerów + które zrobione ---
+// Każdy numer i każde oznaczenie „zrobiony" ma znacznik czasu i jest usuwane po 5 dniach.
+const TTL = 5 * 24 * 60 * 60 * 1000;
+let list = [];          // numery sklepów do zrobienia (puste = pokaż wszystkie sklepy)
+let added = {};         // numer -> kiedy dodany do listy (ms)
+let doneAt = {};        // numer -> kiedy oznaczony jako zrobiony (ms)
+let tasks = {};         // numer -> { task: opis zadania, city: miasto z wklejonego tekstu }
+let done = new Set();   // numery oznaczone jako zrobione (pochodna doneAt)
+
+// Usuwa wygasłe wpisy. Zwraca true, jeśli coś usunięto.
+function pruneExpired() {
+  const now = Date.now();
+  let changed = false;
+  for (const n of list.slice()) {
+    if (added[n] == null) added[n] = now; // brak znacznika (stara wersja) – liczymy od teraz
+    if (now - added[n] >= TTL) { list = list.filter(x => x !== n); delete added[n]; changed = true; }
+  }
+  for (const k of Object.keys(added)) if (!list.includes(Number(k))) delete added[k];
+  for (const k of Object.keys(tasks)) if (!list.includes(Number(k))) delete tasks[k];
+  for (const k of Object.keys(doneAt)) {
+    if (now - doneAt[k] >= TTL) { delete doneAt[k]; changed = true; }
+  }
+  done = new Set(Object.keys(doneAt).map(Number));
+  return changed;
+}
+
+(function loadState() {
+  const now = Date.now();
+  try {
+    const st = JSON.parse(localStorage.getItem(STATE_KEY));
+    if (st) {
+      list = st.list || [];
+      added = st.added || {};
+      tasks = st.tasks || {};
+      doneAt = Array.isArray(st.done) ? Object.fromEntries(st.done.map(n => [n, now])) : (st.done || {});
+    } else {
+      const old = JSON.parse(localStorage.getItem(OLD_FILTER_KEY)); // migracja ze starej wersji
+      if (Array.isArray(old)) list = old;
+    }
+  } catch {}
+  pruneExpired();
+  saveState();
+})();
+function saveState() {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ list, added, tasks, done: doneAt })); } catch {}
+}
+// ===== Parser wklejonego tekstu =====
+// Wpis ma postać „numer [miasto] - zadanie". Numer sklepu: 1–4 cyfry. Wpisy mogą być oddzielone
+// przecinkiem, nową linią albo niczym (wtedy numer rozpoznajemy po tym, że po nim jest miasto i myślnik).
+// Separator miasto/zadanie to myślnik poprzedzony spacją lub nową linią,
+// więc „Konstancin- Jeziorna" zostaje w całości jako miasto.
+const PL = 'A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż';
+const WORD = `[${PL}]+\\.?`;
+const CITY = `${WORD}(?:-[ \\t]*${WORD}|[ \\t]+${WORD}){0,3}`;
+const RE_CITY_DASH = new RegExp(`^[ \\t]+(${CITY})[ \\t\\n]+[-–—](?=\\s|$)`); // „ Miasto - ..."
+const RE_DASH = /^[ \t]*[-–—](?=\s|$)/;                                       // „ - ..."
+const RE_CITY_ONLY = new RegExp(`^[ \\t]+[${PL}]`);                           // „ Miasto" bez myślnika
+const RE_BARE = /^[ \t]*(?:[,;\n]|$)/;                                        // sam numer
+
+function findStarts(t) {
+  // numer nie może być częścią dłuższego słowa/liczby (EZG91710, pb-10, 2.5)
+  const re = /(^|[^\w\-.ĄĆĘŁŃÓŚŹŻąćęłńóśźż])(\d{1,4})(?!\d)/g;
+  const starts = [];
+  let m;
+  while ((m = re.exec(t))) {
+    const digits = m[2];
+    const numStart = m.index + m[1].length;
+    const numEnd = numStart + digits.length;
+    // „mocny" początek: początek tekstu, po przecinku/średniku lub w nowej linii
+    const strong = /(?:^|[,;\n])[ \t]*$/.test(t.slice(0, numStart));
+    const long = digits.length >= 3;
+    const rest = t.slice(numEnd);
+    let ok = false, cm;
+    if ((cm = rest.match(RE_CITY_DASH))) ok = long || /^[A-ZĄĆĘŁŃÓŚŹŻ]/.test(cm[1]); // krótki numer: miasto wielką literą
+    if (!ok && RE_DASH.test(rest)) ok = strong || long;
+    if (!ok && strong && long && RE_CITY_ONLY.test(rest)) ok = true;
+    if (!ok && strong && RE_BARE.test(rest)) ok = true;
+    if (ok) starts.push({ n: Number(digits), from: numStart, bodyFrom: numEnd });
+  }
+  return starts;
+}
+
+function parseEntries(text) {
+  const t = text.replace(/\r/g, '');
+  const starts = findStarts(t);
+  return starts.map((st, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1].from : t.length;
+    const body = t.slice(st.bodyFrom, end).replace(/[\s,;]+$/, '').trim();
+    const idx = body.search(/(^|\s)[-–—](\s|$)/);
+    const city = (idx < 0 ? body : body.slice(0, idx)).replace(/\s+/g, ' ').trim();
+    const task = idx < 0 ? '' : body.slice(idx).replace(/^\s*[-–—]\s*/, '').replace(/\s+/g, ' ').trim();
+    return { n: st.n, city, task };
+  });
+}
+
+const parseNumbers = text => [...new Set((text.match(/\b\d{1,4}\b/g) || []).map(Number))];
+
+// Numer rejestracyjny auta: 2–3 litery (kod powiatu) + 4–5 znaków zaczynających się cyfrą, np. EZG91710, WZ 12345, KR 1234A.
+// Same 4 cyfry po literach (np. „po 2149") celowo NIE są traktowane jako tablica – to numer sklepu.
+const PLATE_RE = /\b[A-Z]{2,3}\s?(?!\d{4}\b)\d[A-Z0-9]{3,4}\b|\b[A-Za-z]{2,3}\d{5}\b/g;
+// pb10 / pb 10 / PB-10 / Pb10 -> PB-10
+const fixPb = t => t.replace(/\bpb[\s-]*(\d{1,2})(?!\d)/gi, 'PB-$1');
+
+// Wstępna obróbka: usuwa numery rejestracyjne, ujednolica PB-10, parsuje wpisy
+function analyzeText(text) {
+  const removed = [];
+  let t = text.replace(/\r/g, '').replace(PLATE_RE, m => { removed.push(m.trim()); return ' '; });
+  t = fixPb(t).replace(/[ \t]+([,;\n])/g, '$1').replace(/[ \t]{2,}/g, ' ');
+  let entries = parseEntries(t);
+  if (!entries.length) entries = parseNumbers(t).map(n => ({ n, city: '', task: '' })); // sam ciąg liczb
+  return { entries, removed };
+}
+
+// Linia podglądu: „numer Miasto - zadanie"
+const entryLine = e =>
+  (e.n + (e.city ? ' ' + e.city : '') + (e.city || e.task ? ' - ' + e.task : '')).trimEnd();
+
+// Wpisy z (ręcznie poprawionego) podglądu
+function entriesFromPreview(text) {
+  const t = fixPb(text);
+  let entries = parseEntries(t);
+  if (!entries.length) entries = parseNumbers(t).map(n => ({ n, city: '', task: '' }));
+  return entries;
+}
+
+// Łączy powtórzone numery z jednego wklejenia
+function mergeEntries(entries) {
+  const merged = new Map();
+  for (const e of entries) {
+    const prev = merged.get(e.n);
+    if (!prev) merged.set(e.n, { ...e });
+    else { prev.task = [prev.task, e.task].filter(Boolean).join('; '); prev.city = prev.city || e.city; }
+  }
+  return merged;
+}
+// END parseEntries
+const normCity = c => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]/g, '');
+const sameCity = (a, b) => { a = normCity(a); b = normCity(b); return !a || !b || a === b || a.includes(b) || b.includes(a); };
+
+// --- nawigacja: link otwierający domyślną aplikację map na telefonie ---
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS
+const isAndroid = /Android/i.test(navigator.userAgent);
+
+function navUrl(s) {
+  const label = encodeURIComponent(`Rossmann ${s.n}, ${s.street}, ${s.city}`);
+  if (isIOS) return `https://maps.apple.com/?daddr=${s.lat},${s.lng}&q=${label}&dirflg=d`;
+  if (isAndroid) return `geo:${s.lat},${s.lng}?q=${s.lat},${s.lng}(${label})`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; // komputer
+}
+
+// --- mapa ---
+const map = L.map('map').setView([52.0, 19.4], 6);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+
+const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50 });
+map.addLayer(cluster);
+
+// pinezki: czerwona = do zrobienia, zielona = zrobiony
+const pinSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="38" viewBox="0 0 28 38"><path d="M14 1C7 1 1.5 6.5 1.5 13.5 1.5 23 14 37 14 37S26.5 23 26.5 13.5C26.5 6.5 21 1 14 1z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
+const mkIcon = c => L.divIcon({ html: pinSvg(c), className: 'pin', iconSize: [28, 38], iconAnchor: [14, 37], popupAnchor: [0, -34] });
+const icons = { todo: mkIcon('#c8102e'), done: mkIcon('#1a9c3c') };
+const iconFor = n => (done.has(n) ? icons.done : icons.todo);
+
+const markers = new Map(); // numer sklepu -> marker
+const shopsByN = new Map(); // numer sklepu -> dane
+let loaded = false;
+
+const popupHtml = s => `<div class="popup"><b>Rossmann nr ${s.n}</b><br>${esc(s.street)}<br>${esc(s.zip)} ${esc(s.city)}
+  ${tasks[s.n]?.task ? `<div class="ptask"><b>Zadanie:</b> ${esc(tasks[s.n].task)}</div>` : ''}
+  <a class="nav" href="${navUrl(s)}" target="_blank" rel="noopener">Nawiguj</a>
+  <button class="donebtn ${done.has(s.n) ? 'undo' : ''}" onclick="toggleDone(${s.n})">${done.has(s.n) ? 'Cofnij: zrobiony' : 'Oznacz jako zrobiony'}</button></div>`;
+
+function setDone(n, value) {
+  if (value) { done.add(n); doneAt[n] = Date.now(); } else { done.delete(n); delete doneAt[n]; }
+  saveState();
+  markers.get(n)?.setIcon(iconFor(n));
+  updateButton();
+}
+function toggleDone(n) { // wywoływane z okienka sklepu
+  setDone(n, !done.has(n));
+  markers.get(n)?.closePopup();
+  if ($('modal').classList.contains('open')) renderList();
+}
+
+function updateButton() {
+  const d = list.filter(n => done.has(n)).length;
+  $('filterBtn').textContent = list.length
+    ? `Lista sklepów: ${d}/${list.length}`
+    : (markers.size ? `Lista sklepów: ${markers.size}` : 'Lista sklepów');
+}
+
+function render() {
+  cluster.clearLayers();
+  const visible = list.length
+    ? list.map(n => markers.get(n)).filter(Boolean)
+    : [...markers.values()];
+  cluster.addLayers(visible);
+  updateButton();
+}
+
+function fitToList() {
+  const v = list.map(n => markers.get(n)).filter(Boolean);
+  if (v.length) map.fitBounds(L.featureGroup(v).getBounds().pad(0.1), { maxZoom: 14 });
+  else if (!list.length) map.setView([52.0, 19.4], 6);
+}
+
+// --- ładowanie sklepów ---
+getShops().then(({ shops, stale, error }) => {
+  for (const s of shops) {
+    shopsByN.set(s.n, s);
+    markers.set(s.n, L.marker([s.lat, s.lng], { icon: iconFor(s.n) }).bindPopup(() => popupHtml(s)));
+  }
+  loaded = true;
+  render();
+  fitToList();
+  if (stale) {
+    $('status').textContent = 'Lista może być nieaktualna' + (error ? ` (${error})` : '');
+    setTimeout(() => $('status').classList.add('hide'), 15000);
+  } else {
+    $('status').classList.add('hide');
+  }
+}).catch(err => {
+  $('status').textContent = 'Nie udało się pobrać sklepów: ' + err.message;
+  console.error(err);
+});
+
+// Po powrocie do aplikacji (np. po nocy) usuń wygasłe wpisy i odśwież mapę
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !loaded) return;
+  if (!pruneExpired()) return;
+  saveState();
+  markers.forEach((m, n) => m.setIcon(iconFor(n)));
+  render();
+  if ($('modal').classList.contains('open')) renderList();
+});
+
+// --- okno z listą ---
+let listChanged = false;
+
+function renderList() {
+  const d = list.filter(n => done.has(n)).length;
+  $('summary').textContent = list.length ? `Zrobione: ${d} z ${list.length}` : '';
+  if (!list.length) {
+    $('list').innerHTML = '<div class="empty">Lista jest pusta – na mapie widać wszystkie sklepy. Wklej numery powyżej, aby zobaczyć tylko wybrane.</div>';
+    return;
+  }
+  $('list').innerHTML = list.map(n => {
+    const s = shopsByN.get(n);
+    const missing = loaded && !s;
+    const tk = tasks[n];
+    const warn = s && tk?.city && !sameCity(tk.city, s.city) ? `<div class="warn">⚠ w tekście: ${esc(tk.city)}</div>` : '';
+    const addr = s ? `${s.city}, ${s.street}` : (missing ? 'nie znaleziono sklepu' : '');
+    return `<div class="item ${done.has(n) ? 'done' : ''} ${missing ? 'missing' : ''}">
+      <label><input type="checkbox" data-n="${n}" ${done.has(n) ? 'checked' : ''}>
+        <span class="txt"><span class="num">${n}</span><div class="addr">${esc(addr)}</div>${warn}${tk?.task ? `<div class="task">${esc(tk.task)}</div>` : ''}</span></label>
+      <button class="rm" data-rm="${n}" aria-label="Usuń ${n}">✕</button></div>`;
+  }).join('');
+}
+
+function showPreview(on) {
+  $('stageInput').hidden = on;
+  $('stagePreview').hidden = !on;
+  $('modal').querySelector('.box').classList.toggle('previewing', on);
+}
+
+$('filterBtn').onclick = () => {
+  showPreview(false);
+  $('numbers').value = '';
+  $('info').textContent = '';
+  listChanged = false;
+  renderList();
+  $('modal').classList.add('open');
+};
+function closeModal() {
+  $('modal').classList.remove('open');
+  showPreview(false);
+  if (listChanged) fitToList();
+  listChanged = false;
+}
+$('close').onclick = closeModal;
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+
+// Dodaje wpisy do listy; zwraca tekst podsumowania
+function commitEntries(entries) {
+  const merged = mergeEntries(entries);
+  const now = Date.now();
+  let addedCount = 0, updated = 0, dups = 0, withTask = 0;
+  for (const e of merged.values()) {
+    const isNew = !list.includes(e.n);
+    if (isNew) { list.push(e.n); added[e.n] = now; addedCount++; }
+    else if (e.task) updated++;
+    else dups++;
+    if (e.task) withTask++;
+    if (e.task || (isNew && e.city)) tasks[e.n] = { task: e.task, city: e.city };
+  }
+  saveState();
+  listChanged = true;
+  const missing = loaded ? [...merged.keys()].filter(n => !markers.has(n)) : [];
+  render();
+  renderList();
+  return `Dodano ${addedCount}` + (withTask ? ` (z opisem zadania: ${withTask})` : '') +
+    (updated ? `, zaktualizowano zadania: ${updated}` : '') +
+    (dups ? `, pominięto duplikaty: ${dups}` : '') +
+    (missing.length ? `. Nie znaleziono sklepów: ${missing.join(', ')}` : '');
+}
+
+// Uwagi pod podglądem (aktualizowane przy każdej edycji)
+let previewNote = '';
+function updatePreviewInfo() {
+  const merged = mergeEntries(entriesFromPreview($('preview').value));
+  const notFound = [], noTask = [], onList = [], lines = [];
+  if (previewNote) lines.push([previewNote, false]);
+  lines.push([`Sklepów do dodania: ${merged.size}`, false]);
+  for (const e of merged.values()) {
+    const s = shopsByN.get(e.n);
+    if (loaded && !s) notFound.push(e.n);
+    else if (s && e.city && !sameCity(e.city, s.city)) lines.push([`⚠ ${e.n}: w tekście „${e.city}", w danych Rossmanna „${s.city}"`, true]);
+    if (!e.task) noTask.push(e.n);
+    if (list.includes(e.n)) onList.push(e.n);
+  }
+  if (notFound.length) lines.unshift([`⚠ Nie znaleziono sklepów o numerach: ${notFound.join(', ')}`, true]);
+  if (noTask.length) lines.push([`Bez opisu zadania: ${noTask.join(', ')}`, false]);
+  if (onList.length) lines.push([`Już na liście (opis zostanie zaktualizowany): ${onList.join(', ')}`, false]);
+  $('previewInfo').innerHTML = lines.map(([t, w]) => `<div class="${w ? 'warn' : ''}">${esc(t)}</div>`).join('');
+}
+
+$('analyze').onclick = () => {
+  const text = $('numbers').value;
+  const a = analyzeText(text);
+  if (!a.entries.length) { $('info').textContent = 'Nie znaleziono żadnych numerów sklepów w tekście.'; return; }
+  previewNote = a.removed.length ? `Usunięto numery rejestracyjne: ${a.removed.join(', ')}` : '';
+  $('preview').value = a.entries.map(entryLine).join('\n');
+  updatePreviewInfo();
+  showPreview(true);
+};
+$('preview').addEventListener('input', updatePreviewInfo);
+$('back').onclick = () => showPreview(false);
+$('confirm').onclick = () => {
+  const entries = entriesFromPreview($('preview').value);
+  if (!entries.length) {
+    $('previewInfo').innerHTML = '<div class="warn">Nie rozpoznano żadnego sklepu. Użyj formatu: 1440 Łódź - zadanie</div>';
+    return;
+  }
+  const msg = commitEntries(entries);
+  $('numbers').value = '';
+  showPreview(false);
+  $('info').textContent = msg;
+};
+
+$('list').addEventListener('change', e => {
+  const n = Number(e.target.dataset.n);
+  if (n) { setDone(n, e.target.checked); renderList(); }
+});
+$('list').addEventListener('click', e => {
+  const n = Number(e.target.dataset.rm);
+  if (!n) return;
+  list = list.filter(x => x !== n);
+  delete added[n];
+  delete tasks[n];
+  saveState();
+  listChanged = true;
+  render();
+  renderList();
+});
+
+$('undoAll').onclick = () => {
+  if (!done.size || !confirm('Odznaczyć wszystkie sklepy jako niezrobione?')) return;
+  const old = [...done];
+  done.clear();
+  doneAt = {};
+  saveState();
+  old.forEach(n => markers.get(n)?.setIcon(icons.todo));
+  updateButton();
+  renderList();
+};
+$('clear').onclick = () => {
+  if (!list.length || !confirm('Usunąć wszystkie numery z listy? (oznaczenia „zrobiony" zostaną zapamiętane)')) return;
+  list = [];
+  added = {};
+  tasks = {};
+  saveState();
+  listChanged = true;
+  render();
+  renderList();
+};
+</script>
+</body>
+</html>

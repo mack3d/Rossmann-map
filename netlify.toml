@@ -1,0 +1,12 @@
+[build]
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"
+
+# /api/shops?regionId=XX  ->  funkcja netlify/functions/shops.mjs
+[[redirects]]
+  from = "/api/shops"
+  to = "/.netlify/functions/shops"
+  status = 200
+  force = true
