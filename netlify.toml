@@ -4,10 +4,17 @@
 [functions]
   directory = "netlify/functions"
 
-# /api/shops?regionId=XX  ->  funkcja netlify/functions/shops.mjs
+# /api/shops  ->  wspólna lista sklepów Rossmann (netlify/functions/shops.mjs)
 [[redirects]]
   from = "/api/shops"
   to = "/.netlify/functions/shops"
+  status = 200
+  force = true
+
+# /api/list  ->  wspólne listy zadań (netlify/functions/list.mjs)
+[[redirects]]
+  from = "/api/list"
+  to = "/.netlify/functions/list"
   status = 200
   force = true
 

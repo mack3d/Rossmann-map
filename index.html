@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sklepy Rossmann</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#c8102e">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rossmann">
@@ -16,92 +18,134 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
 <style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #1c1c1e; --muted: #6b6b70; --line: #e5e5ea;
+    --field: #f2f2f7; --field-line: #c7c7cc;
+    --accent: #c8102e; --ok: #1a9c3c;
+    --shadow: 0 1px 6px rgba(0,0,0,.3); --overlay: rgba(0,0,0,.45);
+    --attr-bg: rgba(255,255,255,.75);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e; --fg: #f2f2f7; --muted: #a1a1a6; --line: #38383a;
+      --field: #2c2c2e; --field-line: #48484a;
+      --accent: #ff453a; --ok: #30d158;
+      --shadow: 0 1px 8px rgba(0,0,0,.6); --overlay: rgba(0,0,0,.6);
+      --attr-bg: rgba(28,28,30,.75);
+    }
+    /* ciemna mapa: odwrócone kolory kafelków OpenStreetMap */
+    .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
+    .leaflet-container { background: #1c1c1e; }
+  }
+
   html, body, #map { height: 100%; margin: 0; }
-  body { font: 14px/1.4 system-ui, sans-serif; }
+  body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  [hidden] { display: none !important; }
+
   .pill {
-    position: absolute; z-index: 1000; background: #fff; color: #222;
-    padding: 6px 12px; border-radius: 16px; box-shadow: 0 1px 6px rgba(0,0,0,.3);
+    position: absolute; z-index: 1000; background: var(--bg); color: var(--fg);
+    padding: 6px 12px; border-radius: 16px; box-shadow: var(--shadow);
   }
   #status { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); }
-  #status.hide { display: none; }
+  #toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); left: 50%; transform: translateX(-50%); max-width: 90%; text-align: center; }
+  .pill.hide { display: none; }
   #filterBtn {
     top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px;
-    border: 0; font: inherit; font-weight: 600; color: #fff; background: #c8102e; cursor: pointer;
+    border: 0; font: inherit; font-weight: 600; color: #fff; background: var(--accent); cursor: pointer;
   }
   .pin { background: none; border: 0; }
 
+  /* elementy Leaflet w trybie jasnym/ciemnym */
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--bg); color: var(--fg); }
+  .leaflet-bar a, .leaflet-bar a:hover { background: var(--bg); color: var(--fg); border-bottom-color: var(--line); }
+  .leaflet-control-attribution { background: var(--attr-bg) !important; color: var(--muted); }
+  .leaflet-control-attribution a { color: var(--accent); }
+
   #modal {
-    position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.5);
+    position: fixed; inset: 0; z-index: 2000; background: var(--overlay);
     display: none; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box;
   }
   #modal.open { display: flex; }
   .box {
-    background: #fff; color: #222; border-radius: 12px; padding: 16px;
+    background: var(--bg); color: var(--fg); border-radius: 14px; padding: 16px;
     width: 100%; max-width: 460px; box-sizing: border-box;
     max-height: 100%; display: flex; flex-direction: column;
   }
   .box h2 { margin: 0 0 8px; font-size: 18px; }
-  textarea {
-    width: 100%; height: 110px; box-sizing: border-box; padding: 8px;
+  textarea, #joinInput {
+    width: 100%; box-sizing: border-box; padding: 8px;
     font: 16px/1.4 ui-monospace, monospace; /* 16px – iOS nie przybliża */
-    border: 1px solid #bbb; border-radius: 8px; resize: vertical;
+    background: var(--field); color: var(--fg);
+    border: 1px solid var(--field-line); border-radius: 10px; resize: vertical;
   }
+  textarea { height: 110px; }
+  #preview { height: 240px; }
   .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .row button, .popup button.donebtn {
-    flex: 1; padding: 10px; font: inherit; font-weight: 600; border-radius: 8px;
-    border: 1px solid #c8102e; background: #fff; color: #c8102e; cursor: pointer;
+    flex: 1; padding: 10px; font: inherit; font-weight: 600; border-radius: 10px;
+    border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer;
   }
-  .row button.primary { background: #c8102e; color: #fff; }
-  #info { margin-top: 6px; color: #555; font-size: 13px; min-height: 1em; }
+  .row button.primary { background: var(--accent); color: #fff; }
+  #info { margin-top: 6px; color: var(--muted); font-size: 13px; min-height: 1em; }
+  #previewInfo { margin-top: 6px; font-size: 13px; color: var(--muted); max-height: 120px; overflow-y: auto; }
+  #previewInfo .warn { color: var(--accent); }
+  .box.previewing #summary, .box.previewing #list, .box.previewing .bottom, .box.previewing #share, .box.previewing .hint { display: none; }
   #summary { margin: 12px 0 4px; font-weight: 600; }
-  #list { overflow-y: auto; flex: 1; min-height: 80px; border-top: 1px solid #eee; }
-  .item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  #list { overflow-y: auto; flex: 1; min-height: 80px; border-top: 1px solid var(--line); }
+  .item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .item label { flex: 1; display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
-  .item input[type=checkbox] { width: 22px; height: 22px; accent-color: #1a9c3c; flex: none; }
+  .item input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--ok); flex: none; }
   .item .txt { min-width: 0; }
   .item .num { font-weight: 700; }
-  .item .addr { color: #666; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .item.done .num { color: #1a9c3c; }
-  .item.missing .addr { color: #c8102e; }
-  .item .rm {
-    flex: none; width: 36px; height: 36px; border: 0; background: none;
-    font-size: 20px; color: #888; cursor: pointer;
-  }
-  [hidden] { display: none !important; }
-  #preview { height: 240px; }
-  #previewInfo { margin-top: 6px; font-size: 13px; color: #555; max-height: 120px; overflow-y: auto; }
-  #previewInfo .warn { color: #c8102e; }
-  .box.previewing #summary, .box.previewing #list, .box.previewing .bottom { display: none; }
-  .empty { color: #777; padding: 12px 0; }
+  .item .addr { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.done .num { color: var(--ok); }
+  .item.missing .addr { color: var(--accent); }
+  .item .rm { flex: none; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; color: var(--muted); cursor: pointer; }
   .item .task { font-size: 13px; margin-top: 2px; }
-  .item .warn { color: #c8102e; font-size: 12px; }
-  .popup .ptask { margin-top: 6px; }
+  .item .warn { color: var(--accent); font-size: 12px; }
+  .empty { color: var(--muted); padding: 12px 0; }
 
-  .popup b { color: #c8102e; }
+  #share { background: var(--field); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  #share .scope { font-weight: 600; }
+  #share .row { margin-top: 8px; }
+  #share .row button { padding: 8px; }
+  #share .link { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 6px 8px; font-size: 12px; border-radius: 8px;
+    border: 1px solid var(--field-line); background: var(--bg); color: var(--muted); }
+  #joinBox { display: flex; gap: 8px; margin-top: 8px; }
+  #joinInput { flex: 1; height: auto; font: 16px/1.3 system-ui, sans-serif; resize: none; }
+  #joinBox button { padding: 8px 12px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; }
+
+  .popup b { color: var(--accent); }
+  .popup .ptask { margin-top: 6px; }
   .popup a.nav {
     display: block; margin-top: 8px; padding: 10px 12px; text-align: center;
-    background: #c8102e; color: #fff; font-weight: 600; text-decoration: none; border-radius: 8px;
+    background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; border-radius: 10px;
   }
-  .popup button.donebtn { display: block; width: 100%; margin-top: 6px; border-color: #1a9c3c; color: #1a9c3c; }
-  .popup button.donebtn.undo { background: #1a9c3c; color: #fff; }
+  .popup button.donebtn { display: block; width: 100%; margin-top: 6px; border-color: var(--ok); color: var(--ok); }
+  .popup button.donebtn.undo { background: var(--ok); color: #fff; }
 </style>
 </head>
 <body>
 <div id="status" class="pill">Ładowanie sklepów…</div>
+<div id="toast" class="pill hide"></div>
 <button id="filterBtn" class="pill">Lista sklepów</button>
 <div id="map"></div>
 
 <div id="modal">
   <div class="box">
     <h2>Lista sklepów</h2>
-    <div style="color:#666;font-size:12px;margin-bottom:6px">Numery i oznaczenia „zrobiony" są automatycznie usuwane po 5 dniach.</div>
+    <div id="share"></div>
+    <div class="hint muted small" style="margin-bottom:6px">Numery i oznaczenia „zrobiony" są automatycznie usuwane po 5 dniach.</div>
     <div id="stageInput">
       <textarea id="numbers" placeholder="Wklej tekst z numerami sklepów i opisem zadań"></textarea>
       <div class="row"><button id="analyze" class="primary">Analizuj tekst</button></div>
       <div id="info"></div>
     </div>
     <div id="stagePreview" hidden>
-      <div style="color:#555;margin-bottom:6px">Sprawdź i popraw. Jedna linia = jeden sklep: <b>numer Miasto - zadanie</b>. Możesz dopisać lub usunąć dowolne linie.</div>
+      <div class="muted" style="margin-bottom:6px">Sprawdź i popraw. Jedna linia = jeden sklep: <b>numer Miasto - zadanie</b>. Możesz dopisać lub usunąć dowolne linie.</div>
       <textarea id="preview" spellcheck="false"></textarea>
       <div id="previewInfo"></div>
       <div class="row">
@@ -178,7 +222,7 @@ async function getShops() {
   }
 }
 
-// --- stan użytkownika: lista numerów + które zrobione ---
+// --- stan: lista numerów + które zrobione ---
 // Każdy numer i każde oznaczenie „zrobiony" ma znacznik czasu i jest usuwane po 5 dniach.
 const TTL = 5 * 24 * 60 * 60 * 1000;
 let list = [];          // numery sklepów do zrobienia (puste = pokaż wszystkie sklepy)
@@ -186,6 +230,15 @@ let added = {};         // numer -> kiedy dodany do listy (ms)
 let doneAt = {};        // numer -> kiedy oznaczony jako zrobiony (ms)
 let tasks = {};         // numer -> { task: opis zadania, city: miasto z wklejonego tekstu }
 let done = new Set();   // numery oznaczone jako zrobione (pochodna doneAt)
+
+// Aktywna lista: null = moja lista (tylko w tym telefonie), inaczej ID listy wspólnej (na serwerze)
+const ACTIVE_KEY = 'rossmann-active-v1';
+const ID_RE = /^[a-f0-9]{32}$/;
+let activeId = null;
+try { const a = localStorage.getItem(ACTIVE_KEY); if (ID_RE.test(a || '')) activeId = a; } catch {}
+let rev = 0;            // wersja listy wspólnej, którą znamy
+let outbox = [];        // zmiany wspólnej listy czekające na wysłanie (przetrwają brak internetu)
+const stateKey = () => (activeId ? `rossmann-shared-${activeId}` : STATE_KEY);
 
 // Usuwa wygasłe wpisy. Zwraca true, jeśli coś usunięto.
 function pruneExpired() {
@@ -204,26 +257,114 @@ function pruneExpired() {
   return changed;
 }
 
-(function loadState() {
+function loadState() {
+  list = []; added = {}; doneAt = {}; tasks = {}; rev = 0; outbox = [];
   const now = Date.now();
   try {
-    const st = JSON.parse(localStorage.getItem(STATE_KEY));
+    const st = JSON.parse(localStorage.getItem(stateKey()));
     if (st) {
       list = st.list || [];
       added = st.added || {};
       tasks = st.tasks || {};
       doneAt = Array.isArray(st.done) ? Object.fromEntries(st.done.map(n => [n, now])) : (st.done || {});
-    } else {
+      if (activeId) { rev = st.rev || 0; outbox = st.outbox || []; }
+    } else if (!activeId) {
       const old = JSON.parse(localStorage.getItem(OLD_FILTER_KEY)); // migracja ze starej wersji
       if (Array.isArray(old)) list = old;
     }
   } catch {}
   pruneExpired();
   saveState();
-})();
-function saveState() {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify({ list, added, tasks, done: doneAt })); } catch {}
 }
+function saveState() {
+  const st = activeId ? { list, added, tasks, done: doneAt, rev, outbox } : { list, added, tasks, done: doneAt };
+  try { localStorage.setItem(stateKey(), JSON.stringify(st)); } catch {}
+}
+loadState();
+
+// --- wspólna lista: synchronizacja z serwerem ---
+// Każda zmiana jest od razu widoczna lokalnie i trafia do kolejki (outbox), która jest wysyłana na serwer.
+// Serwer stosuje zmiany na aktualnym stanie, więc edycje różnych osób się nie nadpisują.
+// Co POLL_MS (gdy aplikacja jest otwarta) oraz po powrocie do aplikacji pobieramy zmiany innych osób.
+const POLL_MS = 30000;
+let pollTimer = null, flushTimer = null, syncing = false, lastSync = 0, syncError = '';
+
+async function apiGet(qs) {
+  const r = await fetch('/api/list' + qs, { cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'HTTP ' + r.status), { status: r.status });
+  return j;
+}
+async function apiPost(body) {
+  const r = await fetch('/api/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'HTTP ' + r.status), { status: r.status });
+  return j;
+}
+
+function pushOp(op) { // tylko dla listy wspólnej
+  if (!activeId) return;
+  outbox.push(op);
+  saveState();
+  updateSyncStatus();
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(syncNow, 400);
+}
+
+function adoptServer(st) { // przyjmij stan z serwera
+  const sig = () => JSON.stringify([list, Object.keys(doneAt).sort(), tasks]);
+  const before = sig();
+  list = st.list || []; added = st.added || {}; tasks = st.tasks || {}; doneAt = st.done || {}; rev = st.rev || 0;
+  pruneExpired();
+  saveState();
+  if (sig() !== before) refreshAll(false);
+}
+
+async function syncNow() {
+  if (!activeId || syncing) return;
+  syncing = true;
+  const id = activeId;
+  try {
+    let st;
+    if (outbox.length) {
+      const sent = outbox.length;
+      st = await apiPost({ action: 'ops', id, ops: outbox.slice(0, sent) });
+      if (activeId !== id) return;
+      outbox.splice(0, sent);
+    } else {
+      st = await apiGet(`?id=${id}&rev=${rev}`);
+      if (activeId !== id) return;
+      if (st.unchanged) { lastSync = Date.now(); syncError = ''; return; }
+    }
+    if (outbox.length) saveState(); else adoptServer(st); // w międzyczasie doszły nowe zmiany – stan przyjmiemy po ich wysłaniu
+    lastSync = Date.now(); syncError = '';
+  } catch (e) {
+    if (activeId !== id) return;
+    syncError = e.status === 404 ? 'Ta lista nie istnieje już na serwerze'
+      : !e.status ? 'Brak połączenia – zmiany zostaną wysłane później'
+      : 'Błąd synchronizacji: ' + e.message;
+  } finally {
+    syncing = false;
+    updateSyncStatus();
+    if (activeId === id && outbox.length && !syncError) syncNow();
+  }
+}
+
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, POLL_MS);
+}
+function stopPolling() { clearInterval(pollTimer); clearTimeout(flushTimer); pollTimer = null; }
+
+function switchList(id) { // null = moja lista (prywatna)
+  stopPolling();
+  activeId = id;
+  lastSync = 0; syncError = '';
+  try { id ? localStorage.setItem(ACTIVE_KEY, id) : localStorage.removeItem(ACTIVE_KEY); } catch {}
+  loadState();
+  if (id) startPolling();
+}
+
 // ===== Parser wklejonego tekstu =====
 // Wpis ma postać „numer [miasto] - zadanie". Numer sklepu: 1–4 cyfry. Wpisy mogą być oddzielone
 // przecinkiem, nową linią albo niczym (wtedy numer rozpoznajemy po tym, że po nim jest miasto i myślnik).
@@ -324,7 +465,7 @@ const isAndroid = /Android/i.test(navigator.userAgent);
 
 function navUrl(s) {
   const label = encodeURIComponent(`Rossmann ${s.n}, ${s.street}, ${s.city}`);
-  //if (isIOS) return `https://maps.apple.com/?daddr=${s.lat},${s.lng}&q=${label}&dirflg=d`;
+  if (isIOS) return `https://maps.apple.com/?daddr=${s.lat},${s.lng}&q=${label}&dirflg=d`;
   if (isAndroid) return `geo:${s.lat},${s.lng}?q=${s.lat},${s.lng}(${label})`;
   return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; // komputer
 }
@@ -340,9 +481,9 @@ const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 5
 map.addLayer(cluster);
 
 // pinezki: czerwona = do zrobienia, zielona = zrobiony
-const pinSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="38" viewBox="0 0 28 38"><path d="M14 1C7 1 1.5 6.5 1.5 13.5 1.5 23 14 37 14 37S26.5 23 26.5 13.5C26.5 6.5 21 1 14 1z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
+const pinSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="38" viewBox="0 0 28 38"><path d="M14 1C7 1 1.5 6.5 1.5 13.5 1.5 23 14 37 14 37S26.5 23 26.5 13.5C26.5 6.5 21 1 14 1z" style="fill:${c}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
 const mkIcon = c => L.divIcon({ html: pinSvg(c), className: 'pin', iconSize: [28, 38], iconAnchor: [14, 37], popupAnchor: [0, -34] });
-const icons = { todo: mkIcon('#c8102e'), done: mkIcon('#1a9c3c') };
+const icons = { todo: mkIcon('var(--accent)'), done: mkIcon('var(--ok)') };
 const iconFor = n => (done.has(n) ? icons.done : icons.todo);
 
 const markers = new Map(); // numer sklepu -> marker
@@ -357,6 +498,7 @@ const popupHtml = s => `<div class="popup"><b>Rossmann nr ${s.n}</b><br>${esc(s.
 function setDone(n, value) {
   if (value) { done.add(n); doneAt[n] = Date.now(); } else { done.delete(n); delete doneAt[n]; }
   saveState();
+  pushOp({ t: 'done', n, v: !!value });
   markers.get(n)?.setIcon(iconFor(n));
   updateButton();
 }
@@ -368,9 +510,10 @@ function toggleDone(n) { // wywoływane z okienka sklepu
 
 function updateButton() {
   const d = list.filter(n => done.has(n)).length;
-  $('filterBtn').textContent = list.length
+  const base = list.length
     ? `Lista sklepów: ${d}/${list.length}`
     : (markers.size ? `Lista sklepów: ${markers.size}` : 'Lista sklepów');
+  $('filterBtn').textContent = (activeId ? '👥 ' : '') + base;
 }
 
 function render() {
@@ -410,12 +553,121 @@ getShops().then(({ shops, stale, error }) => {
 
 // Po powrocie do aplikacji (np. po nocy) usuń wygasłe wpisy i odśwież mapę
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !loaded) return;
+  if (document.visibilityState !== 'visible') return;
+  if (activeId) syncNow();
+  if (!loaded) return;
   if (!pruneExpired()) return;
   saveState();
   markers.forEach((m, n) => m.setIcon(iconFor(n)));
   render();
   if ($('modal').classList.contains('open')) renderList();
+});
+
+// --- komunikaty ---
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('hide');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hide'), 5000);
+}
+function note(msg) { // komunikat w oknie listy, a gdy okno jest zamknięte – jako dymek
+  $('info').textContent = msg;
+  if (!$('modal').classList.contains('open')) toast(msg);
+}
+
+// Odświeża wszystko po zmianie listy (przełączenie listy, zmiany innych osób)
+function refreshAll(fit) {
+  markers.forEach((m, n) => m.setIcon(iconFor(n)));
+  render();
+  if (fit) fitToList();
+  if ($('modal').classList.contains('open')) renderList();
+  renderShare();
+  updateSyncStatus();
+}
+
+// --- udostępnianie listy ---
+const inviteUrl = () => `${location.origin}/?l=${activeId}`;
+
+function renderShare() {
+  const el = $('share');
+  if (!activeId) {
+    el.innerHTML = `<div class="scope">Moja lista <span class="muted small">– tylko na tym telefonie</span></div>
+      <div class="row"><button data-act="share" class="primary">Udostępnij listę</button><button data-act="joinToggle">Dołącz do listy</button></div>
+      <div id="joinBox" hidden><input id="joinInput" placeholder="Wklej link do wspólnej listy" autocapitalize="off" autocorrect="off" spellcheck="false"><button data-act="join">Dołącz</button></div>`;
+  } else {
+    el.innerHTML = `<div class="scope">👥 Wspólna lista</div>
+      <div id="syncStatus" class="muted small"></div>
+      <input class="link" readonly value="${inviteUrl()}" onclick="this.select()">
+      <div class="row"><button data-act="sharelink" class="primary">Udostępnij link</button><button data-act="refresh">↻</button><button data-act="leave">Moja lista</button></div>`;
+  }
+  updateSyncStatus();
+}
+
+function updateSyncStatus() {
+  const el = $('syncStatus');
+  if (!el) return;
+  const time = lastSync ? new Date(lastSync).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) : '';
+  const pending = outbox.length ? ` · do wysłania: ${outbox.length}` : '';
+  el.textContent = (syncError || (lastSync ? `Zsynchronizowano ${time}` : 'Łączenie…')) + pending;
+}
+
+async function shareLink() {
+  const url = inviteUrl();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Lista sklepów Rossmann', text: 'Dołącz do wspólnej listy sklepów:', url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); note('Link skopiowany – wyślij go osobom, które mają dołączyć.'); }
+  catch { note('Skopiuj link z pola powyżej i wyślij go osobom, które mają dołączyć.'); }
+}
+
+async function shareCurrent() { // zamienia moją listę we wspólną (kopia aktualnej zawartości)
+  note('Tworzenie wspólnej listy…');
+  try {
+    const st = await apiPost({
+      action: 'create',
+      entries: list.map(n => ({ n, city: tasks[n]?.city || '', task: tasks[n]?.task || '' })),
+      done: list.filter(n => done.has(n)),
+    });
+    switchList(st.id);
+    adoptServer(st);
+    lastSync = Date.now();
+    refreshAll(true);
+    note('Wspólna lista utworzona. Kliknij „Udostępnij link" i wyślij go osobom, które mają dołączyć.');
+  } catch (e) { note('Nie udało się utworzyć listy: ' + e.message); }
+}
+
+async function joinList(id) {
+  note('Łączenie z listą…');
+  try {
+    const st = await apiGet(`?id=${id}&rev=-1`);
+    switchList(id);
+    adoptServer(st);
+    lastSync = Date.now();
+    refreshAll(true);
+    note(`Dołączono do wspólnej listy (sklepów: ${list.length}).`);
+  } catch (e) { note(e.status === 404 ? 'Nie znaleziono takiej listy.' : 'Nie udało się dołączyć: ' + e.message); }
+}
+
+$('share').addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+  if (act === 'share') shareCurrent();
+  else if (act === 'sharelink') shareLink();
+  else if (act === 'refresh') syncNow();
+  else if (act === 'joinToggle') { $('joinBox').hidden = !$('joinBox').hidden; if (!$('joinBox').hidden) $('joinInput').focus(); }
+  else if (act === 'join') {
+    const m = $('joinInput').value.toLowerCase().match(/[a-f0-9]{32}/);
+    if (!m) note('Nie rozpoznano linku do listy.'); else joinList(m[0]);
+  }
+  else if (act === 'leave') {
+    if (outbox.length && !confirm('Są zmiany, które nie zostały jeszcze wysłane do wspólnej listy. Wyjść mimo to?')) return;
+    switchList(null);
+    refreshAll(true);
+    note('Wróciłeś do swojej listy prywatnej. Wspólna lista zostaje dla pozostałych osób.');
+  }
 });
 
 // --- okno z listą ---
@@ -452,8 +704,10 @@ $('filterBtn').onclick = () => {
   $('numbers').value = '';
   $('info').textContent = '';
   listChanged = false;
+  renderShare();
   renderList();
   $('modal').classList.add('open');
+  if (activeId) syncNow();
 };
 function closeModal() {
   $('modal').classList.remove('open');
@@ -478,6 +732,7 @@ function commitEntries(entries) {
     if (e.task || (isNew && e.city)) tasks[e.n] = { task: e.task, city: e.city };
   }
   saveState();
+  pushOp({ t: 'add', entries: [...merged.values()].map(e => ({ n: e.n, city: e.city, task: e.task })) });
   listChanged = true;
   const missing = loaded ? [...merged.keys()].filter(n => !markers.has(n)) : [];
   render();
@@ -542,31 +797,46 @@ $('list').addEventListener('click', e => {
   delete added[n];
   delete tasks[n];
   saveState();
+  pushOp({ t: 'rm', n });
   listChanged = true;
   render();
   renderList();
 });
 
 $('undoAll').onclick = () => {
-  if (!done.size || !confirm('Odznaczyć wszystkie sklepy jako niezrobione?')) return;
+  if (!done.size || !confirm('Odznaczyć wszystkie sklepy jako niezrobione?' + (activeId ? ' Dotyczy to wszystkich uczestników wspólnej listy.' : ''))) return;
   const old = [...done];
   done.clear();
   doneAt = {};
   saveState();
+  pushOp({ t: 'undoAll' });
   old.forEach(n => markers.get(n)?.setIcon(icons.todo));
   updateButton();
   renderList();
 };
 $('clear').onclick = () => {
-  if (!list.length || !confirm('Usunąć wszystkie numery z listy? (oznaczenia „zrobiony" zostaną zapamiętane)')) return;
+  if (!list.length || !confirm(activeId ? 'Usunąć wszystkie numery ze wspólnej listy? Zniknie ona u wszystkich uczestników.' : 'Usunąć wszystkie numery z listy? (oznaczenia „zrobiony" zostaną zapamiętane)')) return;
   list = [];
   added = {};
   tasks = {};
   saveState();
+  pushOp({ t: 'clearList' });
   listChanged = true;
   render();
   renderList();
 };
+
+// Start: wspólna lista (jeśli jest aktywna) i dołączanie z linku ?l=ID
+window.addEventListener('online', () => { if (activeId) syncNow(); });
+if (activeId) { startPolling(); syncNow(); }
+(function handleInvite() {
+  const raw = new URLSearchParams(location.search).get('l');
+  if (!raw) return;
+  history.replaceState(null, '', location.pathname);
+  const id = raw.toLowerCase();
+  if (!ID_RE.test(id) || id === activeId) return;
+  if (confirm('Dołączyć do wspólnej listy zadań? Twoja lista prywatna zostanie zachowana – możesz do niej wrócić w oknie „Lista sklepów".')) joinList(id);
+})();
 
 // Instalacja jako aplikacja: service worker (szybki start i praca bez internetu)
 if ('serviceWorker' in navigator) {
