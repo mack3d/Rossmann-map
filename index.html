@@ -25,6 +25,7 @@
     --accent: #c8102e; --ok: #1a9c3c;
     --shadow: 0 1px 6px rgba(0,0,0,.3); --overlay: rgba(0,0,0,.45);
     --attr-bg: rgba(255,255,255,.75);
+    --blue: #007aff;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -33,6 +34,7 @@
       --accent: #ff453a; --ok: #30d158;
       --shadow: 0 1px 8px rgba(0,0,0,.6); --overlay: rgba(0,0,0,.6);
       --attr-bg: rgba(28,28,30,.75);
+      --blue: #0a84ff;
     }
     /* ciemna mapa: odwrócone kolory kafelków OpenStreetMap */
     .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
@@ -56,7 +58,24 @@
     top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px;
     border: 0; font: inherit; font-weight: 600; color: #fff; background: var(--accent); cursor: pointer;
   }
-  .pin { background: none; border: 0; }
+  .pin, .me { background: none; border: 0; }
+
+  /* przycisk „moja pozycja" */
+  #locBtn {
+    top: calc(env(safe-area-inset-top, 0px) + 58px); right: 10px; width: 40px; height: 40px; padding: 0;
+    border: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%;
+  }
+  #locBtn svg { width: 22px; height: 22px; fill: none; stroke: var(--fg); stroke-width: 2; stroke-linejoin: round; }
+  #locBtn.on svg { fill: var(--blue); stroke: var(--blue); }
+
+  /* niebieska kropka z poświatą i okrąg dokładności */
+  .me-dot {
+    width: 18px; height: 18px; margin: 2px; box-sizing: border-box; border-radius: 50%;
+    background: var(--blue); border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(0,122,255,.5), 0 1px 4px rgba(0,0,0,.4);
+    animation: pulse 2s ease-out infinite;
+  }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 14px rgba(0,122,255,0), 0 1px 4px rgba(0,0,0,.4); } 100% { box-shadow: 0 0 0 0 rgba(0,122,255,0), 0 1px 4px rgba(0,0,0,.4); } }
+  .me-acc { fill: var(--blue); fill-opacity: .14; stroke: var(--blue); stroke-opacity: .35; stroke-width: 1; }
 
   /* elementy Leaflet w trybie jasnym/ciemnym */
   .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--bg); color: var(--fg); }
@@ -132,6 +151,7 @@
 <div id="status" class="pill">Ładowanie sklepów…</div>
 <div id="toast" class="pill hide"></div>
 <button id="filterBtn" class="pill">Lista sklepów</button>
+<button id="locBtn" class="pill" aria-label="Pokaż moją pozycję"><svg viewBox="0 0 24 24"><path d="M3.5 11 20.5 3.5 13 20.5 11 13z"/></svg></button>
 <div id="map"></div>
 
 <div id="modal">
@@ -491,6 +511,7 @@ const shopsByN = new Map(); // numer sklepu -> dane
 let loaded = false;
 
 const popupHtml = s => `<div class="popup"><b>Rossmann nr ${s.n}</b><br>${esc(s.street)}<br>${esc(s.zip)} ${esc(s.city)}
+  ${userPos ? `<div class="muted small">${fmtDist(map.distance([userPos.lat, userPos.lng], [s.lat, s.lng]))} od Ciebie (w linii prostej)</div>` : ''}
   ${tasks[s.n]?.task ? `<div class="ptask"><b>Zadanie:</b> ${esc(tasks[s.n].task)}</div>` : ''}
   <a class="nav" href="${navUrl(s)}" target="_blank" rel="noopener">Nawiguj</a>
   <button class="donebtn ${done.has(s.n) ? 'undo' : ''}" onclick="toggleDone(${s.n})">${done.has(s.n) ? 'Cofnij: zrobiony' : 'Oznacz jako zrobiony'}</button></div>`;
@@ -825,6 +846,79 @@ $('clear').onclick = () => {
   render();
   renderList();
 };
+
+// --- moja pozycja ---
+// Pozycja jest używana tylko lokalnie w tym telefonie (kropka na mapie i odległość w okienku sklepu) – nigdzie nie jest wysyłana.
+const LOC_KEY = 'rossmann-locate-v1';
+let userPos = null;                  // { lat, lng, acc }
+let watchId = null, tracking = false, centerPending = false;
+const userDot = L.marker([0, 0], {
+  icon: L.divIcon({ className: 'me', html: '<div class="me-dot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+  interactive: false, keyboard: false, zIndexOffset: 10000,
+});
+const userAcc = L.circle([0, 0], { radius: 1, className: 'me-acc', interactive: false });
+
+const fmtDist = m => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} km`);
+
+function onPos(p) {
+  userPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+  const ll = [userPos.lat, userPos.lng];
+  userDot.setLatLng(ll);
+  userAcc.setLatLng(ll).setRadius(Math.max(userPos.acc || 0, 5));
+  if (!map.hasLayer(userDot)) { userAcc.addTo(map); userDot.addTo(map); }
+  if (centerPending) { centerPending = false; map.setView(ll, Math.max(map.getZoom(), 15)); }
+}
+function onPosError(err) {
+  if (err.code === 1) { // odmowa dostępu
+    stopTracking();
+    toast('Brak dostępu do lokalizacji. Włącz ją dla tej aplikacji w ustawieniach telefonu lub przeglądarki.');
+  } else if (centerPending) {
+    toast('Nie mogę ustalić pozycji – spróbuj na zewnątrz lub z włączonym GPS.');
+  }
+}
+function startWatch() {
+  if (watchId != null || !('geolocation' in navigator)) return;
+  watchId = navigator.geolocation.watchPosition(onPos, onPosError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function stopWatch() {
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+}
+function stopTracking() {
+  tracking = false; centerPending = false; userPos = null;
+  stopWatch();
+  map.removeLayer(userDot); map.removeLayer(userAcc);
+  $('locBtn').classList.remove('on');
+  try { localStorage.removeItem(LOC_KEY); } catch {}
+}
+$('locBtn').onclick = () => {
+  if (!('geolocation' in navigator)) { toast('Ta przeglądarka nie obsługuje lokalizacji.'); return; }
+  if (tracking) {
+    if (!userPos) { toast('Szukam Twojej pozycji…'); return; }
+    const me = L.latLng(userPos.lat, userPos.lng);
+    // drugie dotknięcie, gdy mapa jest już na Tobie, wyłącza lokalizację
+    if (map.latLngToContainerPoint(me).distanceTo(map.getSize().divideBy(2)) < 40) { stopTracking(); toast('Lokalizacja wyłączona'); return; }
+    map.setView(me, Math.max(map.getZoom(), 15));
+    return;
+  }
+  tracking = true; centerPending = true;
+  $('locBtn').classList.add('on');
+  try { localStorage.setItem(LOC_KEY, '1'); } catch {}
+  startWatch();
+};
+// oszczędzanie baterii: GPS działa tylko, gdy aplikacja jest na ekranie
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') stopWatch();
+  else if (tracking) startWatch();
+});
+// wznowienie po ponownym otwarciu aplikacji (bez pytania o zgodę, jeśli już ją wcześniej dałeś)
+try {
+  if (localStorage.getItem(LOC_KEY) === '1' && navigator.permissions?.query) {
+    navigator.permissions.query({ name: 'geolocation' }).then(r => {
+      if (r.state === 'granted') { tracking = true; $('locBtn').classList.add('on'); startWatch(); }
+    }).catch(() => {});
+  }
+} catch {}
 
 // Start: wspólna lista (jeśli jest aktywna) i dołączanie z linku ?l=ID
 window.addEventListener('online', () => { if (activeId) syncNow(); });
