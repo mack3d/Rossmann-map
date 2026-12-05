@@ -60,6 +60,9 @@
   }
   .pin, .me { background: none; border: 0; }
 
+  #filterBtn { display: flex; align-items: center; gap: 7px; padding: 8px 14px; }
+  #filterBtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
   /* przycisk „moja pozycja" */
   #locBtn {
     top: calc(env(safe-area-inset-top, 0px) + 58px); right: 10px; width: 40px; height: 40px; padding: 0;
@@ -130,6 +133,7 @@
   /* nagłówek okna: tytuł + ikona udostępniania z rozwijanym menu */
   .head { display: flex; align-items: center; justify-content: space-between; position: relative; margin-bottom: 8px; }
   .head h2 { margin: 0; }
+  .head-actions { display: flex; gap: 8px; }
   .icon-btn {
     position: relative; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
     background: var(--field); color: var(--fg); display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -159,6 +163,14 @@
 
   .popup b { color: var(--accent); }
   .popup .ptask { margin-top: 6px; }
+  .popup .navalt { margin-top: 6px; font-size: 12px; color: var(--muted); text-align: center; }
+  .popup .navalt a { color: var(--accent); font-weight: 600; text-decoration: none; }
+
+  #helpModal { position: fixed; inset: 0; z-index: 2100; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
+  #helpModal .box { overflow-y: auto; }
+  #helpBody ol { margin: 6px 0; padding-left: 20px; }
+  #helpBody li { margin: 6px 0; }
+  #helpBody p { margin: 6px 0; }
   .popup a.nav {
     display: block; margin-top: 8px; padding: 10px 12px; text-align: center;
     background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; border-radius: 10px;
@@ -177,16 +189,19 @@
 <div id="modal">
   <div class="box">
     <div class="head">
-      <h2>Lista sklepów</h2>
+      <h2 id="modalTitle">Moje sklepy</h2>
+      <div class="head-actions">
+      <button id="addBtn" class="icon-btn" aria-label="Dodaj sklepy"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button id="shareBtn" class="icon-btn" aria-label="Udostępnianie listy"><svg viewBox="0 0 24 24"><path d="M12 15V3.5M12 3.5 8 7.5M12 3.5l4 4"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10H16"/></svg><span id="shareBadge" hidden></span></button>
+      </div>
       <div id="shareMenu" class="menu" hidden></div>
     </div>
     <div class="hint muted small" style="margin-bottom:6px">Numery i oznaczenia „zrobiony" są automatycznie usuwane po 5 dniach.</div>
     <div id="stageInput">
       <textarea id="numbers" placeholder="Wklej tekst z numerami sklepów i opisem zadań"></textarea>
       <div class="row"><button id="analyze" class="primary">Analizuj tekst</button></div>
-      <div id="info"></div>
     </div>
+    <div id="info"></div>
     <div id="stagePreview" hidden>
       <div class="muted" style="margin-bottom:6px">Sprawdź i popraw. Jedna linia = jeden sklep: <b>numer Miasto - zadanie</b>. Możesz dopisać lub usunąć dowolne linie.</div>
       <textarea id="preview" spellcheck="false"></textarea>
@@ -202,6 +217,17 @@
       <button id="undoAll">Odznacz wszystkie</button>
       <button id="clear">Wyczyść listę</button>
       <button id="close" class="primary">Zamknij</button>
+    </div>
+  </div>
+</div>
+
+<div id="helpModal" hidden>
+  <div class="box">
+    <h2 id="helpTitle"></h2>
+    <div id="helpBody"></div>
+    <div class="row">
+      <button id="helpRetry" class="primary">Spróbuj ponownie</button>
+      <button id="helpClose">Zamknij</button>
     </div>
   </div>
 </div>
@@ -525,17 +551,43 @@ function mergeEntries(entries) {
 const normCity = c => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[^a-z0-9]/g, '');
 const sameCity = (a, b) => { a = normCity(a); b = normCity(b); return !a || !b || a === b || a.includes(b) || b.includes(a); };
 
-// --- nawigacja: link otwierający domyślną aplikację map na telefonie ---
+// --- nawigacja: wybór aplikacji map ---
+// Przycisk „Nawiguj" używa ostatnio wybranej aplikacji. Pod nim są linki do pozostałych – dotknięcie któregoś zapamiętuje wybór.
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS
 const isAndroid = /Android/i.test(navigator.userAgent);
-
-function navUrl(s) {
-  const label = encodeURIComponent(`Rossmann ${s.n}, ${s.street}, ${s.city}`);
-  if (isIOS) return `https://maps.apple.com/?daddr=${s.lat},${s.lng}&q=${label}&dirflg=d`;
-  if (isAndroid) return `geo:${s.lat},${s.lng}?q=${s.lat},${s.lng}(${label})`;
-  return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`; // komputer
+const isMac = /Mac/.test(navigator.platform);
+const NAV_KEY = 'rossmann-nav-v1';
+const NAV_NAMES = { default: 'Domyślna aplikacja', apple: 'Apple Maps', google: 'Google Maps', waze: 'Waze' };
+const navOptions = () => isIOS ? ['apple', 'google', 'waze']
+  : isAndroid ? ['default', 'google', 'waze']
+  : isMac ? ['google', 'apple', 'waze'] : ['google', 'waze'];
+function navPref() {
+  let p = null;
+  try { p = localStorage.getItem(NAV_KEY); } catch {}
+  const o = navOptions();
+  return o.includes(p) ? p : o[0];
 }
+function navUrl(s, app) {
+  const label = encodeURIComponent(`Rossmann ${s.n}, ${s.street}, ${s.city}`);
+  switch (app) {
+    case 'apple': return `https://maps.apple.com/?daddr=${s.lat},${s.lng}&q=${label}&dirflg=d`;
+    case 'waze': return `https://waze.com/ul?ll=${s.lat},${s.lng}&navigate=yes`;
+    case 'default': return `geo:${s.lat},${s.lng}?q=${s.lat},${s.lng}(${label})`; // Android: aplikacja ustawiona w systemie
+    default: return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`;
+  }
+}
+function navHtml(s) {
+  const pref = navPref();
+  const alts = navOptions().filter(k => k !== pref);
+  return `<a class="nav" href="${navUrl(s, pref)}" target="_blank" rel="noopener">Nawiguj · ${NAV_NAMES[pref]}</a>
+  <div class="navalt">Otwórz w: ${alts.map(k => `<a href="${navUrl(s, k)}" data-nav="${k}" target="_blank" rel="noopener">${NAV_NAMES[k]}</a>`).join(' · ')}</div>`;
+}
+// zapamiętaj wybraną aplikację (faza przechwytywania, bo Leaflet zatrzymuje propagację kliknięć w okienkach)
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[data-nav]');
+  if (a) { try { localStorage.setItem(NAV_KEY, a.dataset.nav); } catch {} }
+}, true);
 
 // --- mapa ---
 const map = L.map('map').setView([52.0, 19.4], 6);
@@ -560,7 +612,7 @@ let loaded = false;
 const popupHtml = s => `<div class="popup"><b>Rossmann nr ${s.n}</b><br>${esc(s.street)}<br>${esc(s.zip)} ${esc(s.city)}
   ${userPos ? `<div class="muted small">${fmtDist(map.distance([userPos.lat, userPos.lng], [s.lat, s.lng]))} od Ciebie (w linii prostej)</div>` : ''}
   ${tasks[s.n]?.task ? `<div class="ptask"><b>Zadanie:</b> ${esc(tasks[s.n].task)}</div>` : ''}
-  <a class="nav" href="${navUrl(s)}" target="_blank" rel="noopener">Nawiguj</a>
+  ${navHtml(s)}
   <button class="donebtn ${done.has(s.n) ? 'undo' : ''}" onclick="toggleDone(${s.n})">${done.has(s.n) ? 'Cofnij: zrobiony' : 'Oznacz jako zrobiony'}</button></div>`;
 
 function setDone(n, value) {
@@ -576,12 +628,14 @@ function toggleDone(n) { // wywoływane z okienka sklepu
   if ($('modal').classList.contains('open')) renderList();
 }
 
+const ICON_LIST = '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.6 5M3.5 12l1.2 1.2L6.6 11M3.5 18l1.2 1.2L6.6 17"/></svg>';
+const ICON_PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 function updateButton() {
   const d = list.filter(n => done.has(n)).length;
-  const base = list.length
-    ? `Lista sklepów: ${d}/${list.length}`
-    : (markers.size ? `Lista sklepów: ${markers.size}` : 'Lista sklepów');
-  $('filterBtn').textContent = (activeId ? '👥 ' : '') + base;
+  const name = activeId ? 'Wspólna lista' : 'Moja lista';
+  const label = list.length ? `${name} ${d}/${list.length}` : (activeId ? 'Wspólna lista – dodaj sklepy' : 'Dodaj sklepy');
+  $('filterBtn').innerHTML = (list.length ? ICON_LIST : ICON_PLUS) + `<span>${label}</span>`;
+  $('modalTitle').textContent = activeId ? 'Wspólna lista' : 'Moje sklepy';
 }
 
 function render() {
@@ -608,6 +662,12 @@ getShops().then(({ shops, stale, error }) => {
   loaded = true;
   render();
   fitToList();
+  try {
+    if (!list.length && !localStorage.getItem('rossmann-hint-v1')) {
+      localStorage.setItem('rossmann-hint-v1', '1');
+      toast('Dotknij „Dodaj sklepy" w prawym górnym rogu, aby wkleić numery swoich sklepów.');
+    }
+  } catch {}
   if (stale) {
     $('status').textContent = 'Lista może być nieaktualna' + (error ? ` (${error})` : '');
     setTimeout(() => $('status').classList.add('hide'), 15000);
@@ -785,7 +845,7 @@ function renderList() {
   const d = list.filter(n => done.has(n)).length;
   $('summary').textContent = list.length ? `Zrobione: ${d} z ${list.length}` : '';
   if (!list.length) {
-    $('list').innerHTML = '<div class="empty">Lista jest pusta – na mapie widać wszystkie sklepy. Wklej numery powyżej, aby zobaczyć tylko wybrane.</div>';
+    $('list').innerHTML = `<div class="empty">Lista jest pusta – na mapie widać wszystkie sklepy${markers.size ? ` (${markers.size})` : ''}. Dotknij „+" u góry, aby wkleić numery swoich sklepów.</div>`;
     return;
   }
   $('list').innerHTML = list.map(n => {
@@ -801,14 +861,26 @@ function renderList() {
   }).join('');
 }
 
-function showPreview(on) {
-  $('stageInput').hidden = on;
-  $('stagePreview').hidden = !on;
-  $('modal').querySelector('.box').classList.toggle('previewing', on);
+// Pole do wklejania jest widoczne, gdy lista jest pusta; po dodaniu sklepów chowa się pod ikoną „+"
+let previewing = false, inputOpen = true;
+function applyStages() {
+  $('stageInput').hidden = previewing || !inputOpen;
+  $('stagePreview').hidden = !previewing;
+  $('modal').querySelector('.box').classList.toggle('previewing', previewing);
+  $('addBtn').classList.toggle('on', inputOpen && !previewing);
 }
+function showPreview(on) { previewing = on; applyStages(); }
+$('addBtn').onclick = () => {
+  if (previewing) return;
+  inputOpen = !inputOpen;
+  applyStages();
+  if (inputOpen) $('numbers').focus();
+};
 
 $('filterBtn').onclick = () => {
-  showPreview(false);
+  previewing = false;
+  inputOpen = list.length === 0;
+  applyStages();
   $('numbers').value = '';
   $('info').textContent = '';
   listChanged = false;
@@ -892,6 +964,7 @@ $('confirm').onclick = () => {
   }
   const msg = commitEntries(entries);
   $('numbers').value = '';
+  inputOpen = false; // po dodaniu sklepów pole się chowa (wraca po dotknięciu „+")
   showPreview(false);
   $('info').textContent = msg;
 };
@@ -950,6 +1023,7 @@ const userAcc = L.circle([0, 0], { radius: 1, className: 'me-acc', interactive: 
 const fmtDist = m => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} km`);
 
 function onPos(p) {
+  clearTimeout(locWatchdog);
   userPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
   const ll = [userPos.lat, userPos.lng];
   userDot.setLatLng(ll);
@@ -957,31 +1031,96 @@ function onPos(p) {
   if (!map.hasLayer(userDot)) { userAcc.addTo(map); userDot.addTo(map); }
   if (centerPending) { centerPending = false; map.setView(ll, Math.max(map.getZoom(), 15)); }
 }
-function onPosError(err) {
-  if (err.code === 1) { // odmowa dostępu
-    stopTracking();
-    toast('Brak dostępu do lokalizacji. Włącz ją dla tej aplikacji w ustawieniach telefonu lub przeglądarki.');
-  } else if (centerPending) {
-    toast('Nie mogę ustalić pozycji – spróbuj na zewnątrz lub z włączonym GPS.');
+// Okno z podpowiedzią, gdy lokalizacja nie działa (zablokowana zgoda, wyłączony GPS, przeglądarka w aplikacji)
+function showLocHelp(kind) {
+  const host = esc(location.host);
+  const sysLoc = isAndroid
+    ? 'Przesuń palcem od góry ekranu i włącz <b>Lokalizację</b> (GPS).'
+    : 'Ustaw <b>Ustawienia → Prywatność i bezpieczeństwo → Usługi lokalizacji</b> na włączone.';
+  let title, body;
+  if (kind === 'inapp') {
+    title = 'Otwórz w przeglądarce';
+    body = `<p>Ta strona jest otwarta w przeglądarce wbudowanej w inną aplikację (np. Messenger lub Instagram), która nie pozwala na lokalizację.</p>
+      <p>Otwórz ją w <b>Chrome</b> (menu <b>⋮</b> → „Otwórz w przeglądarce") albo zainstaluj aplikację na ekranie głównym.</p>`;
+  } else if (kind === 'unsupported') {
+    title = 'Lokalizacja niedostępna';
+    body = '<p>Ta przeglądarka nie obsługuje lokalizacji. Spróbuj w Chrome (Android) lub Safari (iPhone).</p>';
+  } else if (kind === 'unavailable') {
+    title = 'Nie mogę ustalić pozycji';
+    body = `<ol>
+      <li>${sysLoc}</li>
+      ${isAndroid ? '<li>Ustawienia telefonu → <b>Aplikacje → Chrome → Uprawnienia → Lokalizacja</b> → <b>Zezwalaj tylko podczas używania aplikacji</b> (oraz włączona <b>dokładna</b> lokalizacja).</li>' : ''}
+      <li>Wyjdź na zewnątrz lub podejdź do okna – wewnątrz budynku GPS bywa niedostępny.</li>
+      <li>Dotknij „Spróbuj ponownie".</li></ol>`;
+  } else if (isIOS) {
+    title = 'Brak zgody na lokalizację';
+    body = `<p>iPhone nie pyta ponownie, jeśli wcześniej odmówiono dostępu. Włącz go ręcznie:</p><ol>
+      <li><b>Ustawienia → Prywatność i bezpieczeństwo → Usługi lokalizacji</b> – włącz.</li>
+      <li>Na liście wybierz <b>Safari (strony internetowe)</b> → <b>Podczas używania aplikacji</b> (oraz <b>Dokładna lokalizacja</b>).</li>
+      <li>W Safari: ikona <b>aA</b> w pasku adresu → <b>Ustawienia witryny</b> → <b>Lokalizacja</b> → <b>Zezwalaj</b>.</li>
+      <li>Wróć tutaj i dotknij „Spróbuj ponownie".</li></ol>`;
+  } else {
+    title = 'Brak zgody na lokalizację';
+    body = `<p>Przeglądarka nie pyta ponownie, jeśli wcześniej zablokowano lokalizację. Trzeba ją włączyć ręcznie:</p><ol>
+      ${isAndroid ? '<li>Ustawienia telefonu → <b>Aplikacje → Chrome → Uprawnienia → Lokalizacja</b> → <b>Zezwalaj tylko podczas używania aplikacji</b>. Bez tego Chrome nie może przyznać zgody żadnej stronie.</li>' : ''}
+      <li>W <b>Chrome</b>: menu <b>⋮</b> → <b>Ustawienia → Ustawienia witryn → Lokalizacja</b>. Znajdź <b>${host}</b> na liście zablokowanych i wybierz <b>Zezwalaj</b>.</li>
+      <li>${sysLoc}</li>
+      <li>Wróć tutaj i dotknij „Spróbuj ponownie".</li></ol>
+      <p class="muted small">Aplikacja zainstalowana na ekranie głównym używa tych samych ustawień co Chrome.</p>`;
   }
+  $('helpTitle').textContent = title;
+  $('helpBody').innerHTML = body;
+  $('helpRetry').hidden = kind === 'inapp' || kind === 'unsupported';
+  $('helpModal').hidden = false;
+}
+$('helpClose').onclick = () => { $('helpModal').hidden = true; };
+$('helpModal').onclick = e => { if (e.target === $('helpModal')) $('helpModal').hidden = true; };
+$('helpRetry').onclick = () => { $('helpModal').hidden = true; startTracking(); };
+
+let locHigh = true, locWatchdog = null, locUserInitiated = false;
+const inAppBrowser = /FBAN|FBAV|Instagram|Messenger|Snapchat|TikTok|Line\/|; wv\)|GSA\/|Twitter/i.test(navigator.userAgent);
+
+function onPosError(err) {
+  clearTimeout(locWatchdog);
+  if (err.code === 1) { // brak zgody
+    stopTracking();
+    if (locUserInitiated) showLocHelp('denied');
+    return;
+  }
+  if (!userPos && locHigh) { // druga próba z mniejszą dokładnością (sieć / Wi‑Fi zamiast GPS)
+    locHigh = false; stopWatch(); startWatch();
+    return;
+  }
+  if (!userPos) { stopTracking(); if (locUserInitiated) showLocHelp('unavailable'); }
 }
 function startWatch() {
   if (watchId != null || !('geolocation' in navigator)) return;
-  watchId = navigator.geolocation.watchPosition(onPos, onPosError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  watchId = navigator.geolocation.watchPosition(onPos, onPosError,
+    { enableHighAccuracy: locHigh, maximumAge: 5000, timeout: locHigh ? 10000 : 15000 });
 }
 function stopWatch() {
   if (watchId != null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
 }
 function stopTracking() {
+  clearTimeout(locWatchdog);
   tracking = false; centerPending = false; userPos = null;
   stopWatch();
   map.removeLayer(userDot); map.removeLayer(userAcc);
   $('locBtn').classList.remove('on');
   try { localStorage.removeItem(LOC_KEY); } catch {}
 }
+function startTracking() {
+  if (!('geolocation' in navigator)) { showLocHelp('unsupported'); return; }
+  if (inAppBrowser) { showLocHelp('inapp'); return; }
+  tracking = true; centerPending = true; locHigh = true; locUserInitiated = true;
+  $('locBtn').classList.add('on');
+  try { localStorage.setItem(LOC_KEY, '1'); } catch {}
+  clearTimeout(locWatchdog);
+  locWatchdog = setTimeout(() => { if (tracking && !userPos) { stopTracking(); showLocHelp('unavailable'); } }, 30000);
+  startWatch(); // wywołane bezpośrednio z dotknięcia, żeby telefon pokazał pytanie o zgodę
+}
 $('locBtn').onclick = () => {
-  if (!('geolocation' in navigator)) { toast('Ta przeglądarka nie obsługuje lokalizacji.'); return; }
   if (tracking) {
     if (!userPos) { toast('Szukam Twojej pozycji…'); return; }
     const me = L.latLng(userPos.lat, userPos.lng);
@@ -990,10 +1129,7 @@ $('locBtn').onclick = () => {
     map.setView(me, Math.max(map.getZoom(), 15));
     return;
   }
-  tracking = true; centerPending = true;
-  $('locBtn').classList.add('on');
-  try { localStorage.setItem(LOC_KEY, '1'); } catch {}
-  startWatch();
+  startTracking();
 };
 // oszczędzanie baterii: GPS działa tylko, gdy aplikacja jest na ekranie
 document.addEventListener('visibilitychange', () => {
