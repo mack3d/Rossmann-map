@@ -1,6 +1,6 @@
 // Service worker: aplikacja działa jak zainstalowana (szybki start, działa bez internetu po pierwszym wejściu).
 // Dane sklepów (/api/...) NIE są tu cache'owane – obsługuje je sama aplikacja (kopia dzienna w telefonie).
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `shell-${VERSION}`;
 const TILES = 'tiles-v1';
 const MAX_TILES = 400;
