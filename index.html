@@ -60,6 +60,49 @@
   .pill.hide { display: none; }
   .pin, .me { background: none; border: 0; }
 
+  /* na telefonach zbędne przyciski + i − (powiększanie gestem) */
+  @media (pointer: coarse), (max-width: 700px) { .leaflet-control-zoom { display: none; } }
+
+  /* dolna rolka z informacjami o sklepie (wysuwa się spod dolnego paska) */
+  #sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; margin: 0 auto; max-width: 560px;
+    max-height: 84vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    background: var(--bg); color: var(--fg); border-radius: 22px 22px 0 0;
+    box-shadow: 0 -8px 32px rgba(0,0,0,.28);
+    padding: 0 18px calc(env(safe-area-inset-bottom, 0px) + 94px);
+    transform: translateY(110%); visibility: hidden;
+    transition: transform .34s cubic-bezier(.22,.8,.24,1), visibility 0s .34s;
+  }
+  #sheet.open { transform: none; visibility: visible; transition: transform .34s cubic-bezier(.22,.8,.24,1), visibility 0s; }
+  #sheetGrab { position: sticky; top: 0; z-index: 2; height: 28px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; background: var(--bg); }
+  #sheetGrab span { width: 40px; height: 5px; border-radius: 3px; background: var(--field-line); }
+  .s-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-size: 21px; font-weight: 700; line-height: 1.25; }
+  .s-title b { color: var(--accent); }
+  .s-x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--field); color: var(--muted); font-size: 16px; cursor: pointer; }
+  .s-addr { margin-top: 2px; color: var(--muted); }
+  .s-meta { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; }
+  .st { font-weight: 700; }
+  .st.open { color: var(--ok); } .st.soon { color: #ff9f0a; } .st.closed { color: var(--accent); }
+  .chip { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; background: var(--tab-on); color: var(--accent); }
+  .chip.ok { background: rgba(48,209,88,.16); color: var(--ok); } .chip.gray { background: var(--field); color: var(--muted); }
+  .s-task { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--field); border-left: 4px solid var(--accent); }
+  .s-task .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 2px; }
+  .s-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .s-actions .wide { grid-column: 1 / -1; }
+  .s-btn { display: block; padding: 12px; border-radius: 12px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+  .s-btn.primary { background: var(--accent); color: #fff; }
+  .s-btn.ok { border-color: var(--ok); color: var(--ok); } .s-btn.ok.on { background: var(--ok); color: #fff; }
+  .navalt { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; }
+  .navalt a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .s-link { display: block; width: 100%; margin-top: 10px; padding: 8px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+  #sheet .m2, #sheet.expanded .m1 { display: none; } #sheet.expanded .m2 { display: inline; }
+  .more { display: none; margin-top: 4px; } #sheet.expanded .more { display: block; }
+  .more h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .hr { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .hr.today { font-weight: 700; }
+  .warnbox { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255,159,10,.15); color: #ff9f0a; font-weight: 600; }
+  .more a.ext { color: var(--accent); font-weight: 600; text-decoration: none; }
+
   /* dolny pasek nawigacji w stylu iOS */
   #tabbar {
     position: fixed; left: 50%; transform: translateX(-50%); z-index: 1000;
@@ -93,7 +136,6 @@
   .me-acc { fill: var(--blue); fill-opacity: .14; stroke: var(--blue); stroke-opacity: .35; stroke-width: 1; }
 
   /* elementy Leaflet w trybie jasnym/ciemnym */
-  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--bg); color: var(--fg); }
   .leaflet-bar a, .leaflet-bar a:hover { background: var(--bg); color: var(--fg); border-bottom-color: var(--line); }
   .leaflet-control-attribution { background: var(--attr-bg) !important; color: var(--muted); }
   .leaflet-control-attribution a { color: var(--accent); }
@@ -118,7 +160,7 @@
   textarea { height: 110px; }
   #preview { height: 240px; }
   .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .row button, .popup button.donebtn {
+  .row button {
     flex: 1; padding: 10px; font: inherit; font-weight: 600; border-radius: 10px;
     border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer;
   }
@@ -194,27 +236,21 @@
   .menu #joinInput { flex: 1; min-width: 0; height: auto; font: 16px/1.3 system-ui, sans-serif; resize: none; }
   .menu #joinBox button { width: auto; background: var(--accent); color: #fff; font-weight: 600; padding: 8px 12px; }
 
-  .popup b { color: var(--accent); }
-  .popup .ptask { margin-top: 6px; }
-  .popup .navalt { margin-top: 6px; font-size: 12px; color: var(--muted); text-align: center; }
-  .popup .navalt a { color: var(--accent); font-weight: 600; text-decoration: none; }
-
   #helpModal { position: fixed; inset: 0; z-index: 2100; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
   #helpModal .box { overflow-y: auto; }
   #helpBody ol { margin: 6px 0; padding-left: 20px; }
   #helpBody li { margin: 6px 0; }
   #helpBody p { margin: 6px 0; }
-  .popup a.nav {
-    display: block; margin-top: 8px; padding: 10px 12px; text-align: center;
-    background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; border-radius: 10px;
-  }
-  .popup button.donebtn { display: block; width: 100%; margin-top: 6px; border-color: var(--ok); color: var(--ok); }
-  .popup button.donebtn.undo { background: var(--ok); color: #fff; }
 </style>
 </head>
 <body>
 <div id="status" class="pill">Ładowanie sklepów…</div>
 <div id="toast" class="pill hide"></div>
+<div id="sheet" aria-hidden="true">
+  <div id="sheetGrab" aria-label="Przesuń, aby rozwinąć lub zamknąć"><span></span></div>
+  <div id="sheetBody"></div>
+</div>
+
 <nav id="tabbar" aria-label="Menu">
   <button id="tabHome" class="tab" aria-label="Wszystkie sklepy"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2"/><path d="M6 9.8V20h4.2v-5.6h3.6V20H18V9.8"/></svg></button>
   <button id="tabSearch" class="tab" aria-label="Szukaj sklepu"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
@@ -293,7 +329,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-const CACHE_KEY = 'rossmann-shops-v2';
+const CACHE_KEY = 'rossmann-shops-v3';
 const STATE_KEY = 'rossmann-state-v2';
 const OLD_FILTER_KEY = 'rossmann-filter-v1';
 const $ = id => document.getElementById(id);
@@ -635,13 +671,13 @@ function navUrl(s, app) {
     default: return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`;
   }
 }
-function navHtml(s) {
+function navHtml(s) { // przycisk „Nawiguj" w wybranej aplikacji + linki do pozostałych
   const pref = navPref();
   const alts = navOptions().filter(k => k !== pref);
-  return `<a class="nav" href="${navUrl(s, pref)}" target="_blank" rel="noopener">Nawiguj · ${NAV_NAMES[pref]}</a>
-  <div class="navalt">Otwórz w: ${alts.map(k => `<a href="${navUrl(s, k)}" data-nav="${k}" target="_blank" rel="noopener">${NAV_NAMES[k]}</a>`).join(' · ')}</div>`;
+  return `<a class="s-btn primary wide" href="${navUrl(s, pref)}" target="_blank" rel="noopener">Nawiguj · ${NAV_NAMES[pref]}</a>
+  <div class="navalt wide">Otwórz w: ${alts.map(k => `<a href="${navUrl(s, k)}" data-nav="${k}" target="_blank" rel="noopener">${NAV_NAMES[k]}</a>`).join(' · ')}</div>`;
 }
-// zapamiętaj wybraną aplikację (faza przechwytywania, bo Leaflet zatrzymuje propagację kliknięć w okienkach)
+// zapamiętaj wybraną aplikację (faza przechwytywania)
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('a[data-nav]');
   if (a) { try { localStorage.setItem(NAV_KEY, a.dataset.nav); } catch {} }
@@ -658,22 +694,33 @@ map.attributionControl.setPrefix(false);
 const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50 });
 map.addLayer(cluster);
 
-// pinezki: czerwona = do zrobienia, zielona = zrobiony
-const pinSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="38" viewBox="0 0 28 38"><path d="M14 1C7 1 1.5 6.5 1.5 13.5 1.5 23 14 37 14 37S26.5 23 26.5 13.5C26.5 6.5 21 1 14 1z" style="fill:${c}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
-const mkIcon = c => L.divIcon({ html: pinSvg(c), className: 'pin', iconSize: [28, 38], iconAnchor: [14, 37], popupAnchor: [0, -34] });
-const icons = { todo: mkIcon('var(--accent)'), done: mkIcon('var(--ok)'), other: mkIcon('#8e8e93') };
+// Pinezki z literą „R" (kolor = status: czerwona do zrobienia, zielona zrobiona, szara spoza listy).
+// Własne logo: wgraj do folderu icons/ plik rossmann-logo.svg (lub .png) – pojawi się w pinezkach zamiast litery.
+const LOGO_SRCS = ['/icons/rossmann-logo.svg', '/icons/rossmann-logo.png'];
+let logoUrl = null;
+const pinSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="46" viewBox="0 0 36 46"><path d="M18 1C9 1 2 8 2 17c0 12 16 28 16 28s16-16 16-28C34 8 27 1 18 1z" style="fill:${c}" stroke="#fff" stroke-width="2"/><circle cx="18" cy="17" r="11.5" fill="#fff"/>${logoUrl
+  ? `<image href="${logoUrl}" x="8.5" y="7.5" width="19" height="19" preserveAspectRatio="xMidYMid meet"/>`
+  : `<text x="18" y="22.4" text-anchor="middle" font-size="15.5" font-weight="800" font-family="-apple-system,Helvetica,Arial,sans-serif" style="fill:${c}">R</text>`}</svg>`;
+const mkIcon = c => L.divIcon({ html: pinSvg(c), className: 'pin', iconSize: [36, 46], iconAnchor: [18, 45] });
+const icons = {};
+function buildIcons() { icons.todo = mkIcon('var(--accent)'); icons.done = mkIcon('var(--ok)'); icons.other = mkIcon('#8e8e93'); }
+buildIcons();
 // czerwona = do zrobienia, zielona = zrobiona, szara = sklep spoza mojej listy (widoczny po wybraniu „Wszystkie sklepy")
 const iconFor = n => (done.has(n) ? icons.done : (list.length && !list.includes(n) ? icons.other : icons.todo));
 
 const markers = new Map(); // numer sklepu -> marker
 const shopsByN = new Map(); // numer sklepu -> dane
 let loaded = false;
-
-const popupHtml = s => `<div class="popup"><b>Rossmann nr ${s.n}</b><br>${esc(s.street)}<br>${esc(s.zip)} ${esc(s.city)}
-  ${userPos ? `<div class="muted small">${fmtDist(map.distance([userPos.lat, userPos.lng], [s.lat, s.lng]))} od Ciebie (w linii prostej)</div>` : ''}
-  ${tasks[s.n]?.task ? `<div class="ptask"><b>Zadanie:</b> ${esc(tasks[s.n].task)}</div>` : ''}
-  ${navHtml(s)}
-  <button class="donebtn ${done.has(s.n) ? 'undo' : ''}" onclick="toggleDone(${s.n})">${done.has(s.n) ? 'Cofnij: zrobiony' : 'Oznacz jako zrobiony'}</button></div>`;
+(function probeLogo() { // jeśli w icons/ jest plik z logo, użyj go w pinezkach
+  const tryNext = i => {
+    if (i >= LOGO_SRCS.length) return;
+    const img = new Image();
+    img.onload = () => { logoUrl = LOGO_SRCS[i]; buildIcons(); markers.forEach((m, n) => m.setIcon(iconFor(n))); };
+    img.onerror = () => tryNext(i + 1);
+    img.src = LOGO_SRCS[i];
+  };
+  tryNext(0);
+})();
 
 function setDone(n, value) {
   if (value) { done.add(n); doneAt[n] = Date.now(); } else { done.delete(n); delete doneAt[n]; }
@@ -682,14 +729,8 @@ function setDone(n, value) {
   markers.get(n)?.setIcon(iconFor(n));
   updateButton();
 }
-function toggleDone(n) { // wywoływane z okienka sklepu
-  setDone(n, !done.has(n));
-  markers.get(n)?.closePopup();
-  if ($('modal').classList.contains('open')) renderList();
-}
-
 // Widok mapy: „Wszystkie sklepy" (showAll) albo tylko moja lista; peekN = pojedynczy sklep znaleziony wyszukiwarką
-let showAll = false, peekN = null;
+let showAll = false, peekN = null, sheetN = null;
 function updateButton() {
   const d = list.filter(n => done.has(n)).length;
   const badge = $('tabBadge');
@@ -699,6 +740,7 @@ function updateButton() {
   $('tabHome').classList.toggle('on', allVisible && peekN == null);
   $('filterBtn').classList.toggle('on', !allVisible);
   $('modalTitle').textContent = activeId ? 'Wspólna lista' : 'Moje sklepy';
+  if (sheetN != null) renderSheet(sheetN);
 }
 
 function render() {
@@ -707,8 +749,10 @@ function render() {
   const base = (list.length && !showAll)
     ? list.map(n => markers.get(n)).filter(Boolean)
     : [...markers.values()];
-  const peek = peekN != null ? markers.get(peekN) : null;
-  if (peek && !base.includes(peek)) base.push(peek);
+  for (const pn of [peekN, sheetN]) { // wyszukany / otwarty sklep zostaje widoczny, nawet spoza listy
+    const pm = pn != null ? markers.get(pn) : null;
+    if (pm && !base.includes(pm)) base.push(pm);
+  }
   cluster.addLayers(base);
   updateButton();
 }
@@ -723,7 +767,7 @@ function fitToList() {
 getShops().then(({ shops, stale, error }) => {
   for (const s of shops) {
     shopsByN.set(s.n, s);
-    markers.set(s.n, L.marker([s.lat, s.lng], { icon: iconFor(s.n) }).bindPopup(() => popupHtml(s), { autoPanPaddingTopLeft: [16, 70], autoPanPaddingBottomRight: [16, 100] }));
+    markers.set(s.n, L.marker([s.lat, s.lng], { icon: iconFor(s.n) }).on('click', () => openSheet(s.n)));
   }
   loaded = true;
   render();
@@ -760,7 +804,7 @@ document.addEventListener('visibilitychange', () => {
 // --- dolny pasek: Wszystkie sklepy, Szukaj ---
 $('tabHome').onclick = () => {
   showAll = true; peekN = null;
-  map.closePopup();
+  closeSheet();
   render();
   map.setView([52.0, 19.4], 6);
 };
@@ -793,6 +837,7 @@ function renderSearch() {
 }
 function closeSearch() { $('searchModal').hidden = true; $('tabSearch').classList.remove('on'); }
 $('tabSearch').onclick = () => {
+  closeSheet();
   $('searchModal').hidden = false;
   $('tabSearch').classList.add('on');
   $('searchInput').value = '';
@@ -810,8 +855,147 @@ $('searchResults').addEventListener('click', e => {
   peekN = n;                       // pokaż ten sklep, nawet jeśli nie ma go na mojej liście
   render();
   map.setView([s.lat, s.lng], 16, { animate: false });
-  cluster.zoomToShowLayer(m, () => m.openPopup());
+  openSheet(n);
 });
+
+function removeFromList(n) {
+  list = list.filter(x => x !== n);
+  delete added[n];
+  delete tasks[n];
+  saveState();
+  pushOp({ t: 'rm', n });
+  listChanged = true;
+  render();
+  renderList();
+}
+function addToList(n) {
+  commitEntries([{ n, city: '', task: '' }]);
+}
+
+// --- dolna rolka z informacjami o sklepie ---
+const DAYS_PL = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
+const DAYS_ACC = ['w poniedziałek', 'we wtorek', 'w środę', 'w czwartek', 'w piątek', 'w sobotę', 'w niedzielę'];
+const DAY_IDX = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+function warsawNow() { // dzień tygodnia, minuta doby i data w Polsce, niezależnie od strefy telefonu
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Warsaw', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date()).map(p => [p.type, p.value]));
+  return { dow: DAY_IDX[parts.weekday], min: +parts.hour * 60 + +parts.minute, date: `${parts.year}-${parts.month}-${parts.day}` };
+}
+const fmtDatePl = d => new Date(d + 'T12:00:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+function openStatus(s) {
+  if (!s.h) return null;
+  const now = warsawNow();
+  if (s.cf && s.ct && now.date >= s.cf && now.date <= s.ct) return { cls: 'closed', txt: `Zamknięte czasowo do ${fmtDatePl(s.ct)}` };
+  const range = v => (v ? v.split('-').map(t => { const [h, m] = t.split(':'); return +h * 60 + +m; }) : null);
+  const today = range(s.h[now.dow]);
+  if (today && now.min >= today[0] && now.min < today[1]) {
+    return { cls: today[1] - now.min <= 60 ? 'soon' : 'open', txt: `Otwarte · do ${s.h[now.dow].split('-')[1]}` };
+  }
+  if (today && now.min < today[0]) return { cls: 'closed', txt: `Zamknięte · otwiera o ${s.h[now.dow].split('-')[0]}` };
+  for (let i = 1; i <= 7; i++) {
+    const d = (now.dow + i) % 7;
+    if (s.h[d]) return { cls: 'closed', txt: `Zamknięte · otwiera ${i === 1 ? 'jutro' : DAYS_ACC[d]} o ${s.h[d].split('-')[0]}` };
+  }
+  return { cls: 'closed', txt: 'Zamknięte' };
+}
+const distText = s => (userPos ? `${fmtDist(map.distance([userPos.lat, userPos.lng], [s.lat, s.lng]))} od Ciebie (w linii prostej)` : '');
+
+function renderSheet(n) {
+  const s = shopsByN.get(n);
+  if (!s) return;
+  const onList = list.includes(n), isDone = done.has(n), tk = tasks[n];
+  const st = openStatus(s);
+  const chip = isDone ? '<span class="chip ok">✓ Zrobiony</span>' : onList ? '<span class="chip">Do zrobienia</span>' : '<span class="chip gray">Spoza listy</span>';
+  let more = '';
+  if (s.h) {
+    const now = warsawNow();
+    more += `<h4>Godziny otwarcia</h4>` + s.h.map((v, i) =>
+      `<div class="hr ${i === now.dow ? 'today' : ''}"><span>${DAYS_PL[i]}</span><span>${v ? v.replace('-', ' – ') : 'zamknięte'}</span></div>`).join('');
+  }
+  if (s.cf && s.ct && warsawNow().date <= s.ct) more += `<div class="warnbox">Zamknięcie czasowe: ${fmtDatePl(s.cf)} – ${fmtDatePl(s.ct)}</div>`;
+  const tags = [s.cc ? 'Click &amp; Collect' : '', s.sg ? 'Scan &amp; Go' : ''].filter(Boolean);
+  more += `<h4>Informacje</h4><div class="hr"><span>Numer sklepu</span><span>${n}</span></div>`
+    + (s.r ? `<div class="hr"><span>Region</span><span>${esc(s.r)}</span></div>` : '')
+    + (tags.length ? `<div class="hr"><span>Usługi</span><span>${tags.join(' · ')}</span></div>` : '')
+    + `<div class="hr"><span>Pozycja</span><span>${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</span></div>`
+    + (s.u ? `<div style="margin-top:10px"><a class="ext" href="https://www.rossmann.pl${esc(s.u)}" target="_blank" rel="noopener">Strona sklepu na rossmann.pl ↗</a></div>` : '');
+  $('sheetBody').innerHTML = `
+    <div class="s-title"><span>Rossmann <b>nr ${n}</b></span><button class="s-x" data-sact="close" aria-label="Zamknij">✕</button></div>
+    <div class="s-addr">${esc(s.street)}, ${esc(s.zip)} ${esc(s.city)}</div>
+    <div class="s-meta">${st ? `<span class="st ${st.cls}">${esc(st.txt)}</span>` : ''}${chip}</div>
+    <div id="sheetDist" class="s-addr" style="font-size:13px">${distText(s)}</div>
+    ${tk?.task ? `<div class="s-task"><div class="lbl">Zadanie</div>${esc(tk.task)}</div>` : ''}
+    <div class="s-actions">
+      ${navHtml(s)}
+      <button class="s-btn ok ${isDone ? 'on' : ''}" data-sact="done">${isDone ? 'Cofnij: zrobiony' : '✓ Zrobione'}</button>
+      <button class="s-btn" data-sact="list">${onList ? 'Usuń z listy' : '＋ Do listy'}</button>
+    </div>
+    <button class="s-link" data-sact="more"><span class="m1">Godziny i szczegóły ▾</span><span class="m2">Mniej ▴</span></button>
+    <div class="more">${more}</div>`;
+}
+function updateSheetDist() {
+  const el = $('sheetDist'), s = shopsByN.get(sheetN);
+  if (el && s) el.textContent = distText(s);
+}
+function panToSheet(n) { // przesuń mapę tak, żeby sklep był widoczny nad rolką
+  const s = shopsByN.get(n);
+  if (!s || sheetN !== n) return;
+  const p = map.latLngToContainerPoint([s.lat, s.lng]);
+  const free = map.getSize().y - $('sheet').offsetHeight;      // wysokość mapy nad rolką
+  const targetY = Math.max(110, free / 2);
+  if (Math.abs(p.y - targetY) > 8) map.panBy([0, p.y - targetY]);
+}
+function openSheet(n) {
+  const s = shopsByN.get(n);
+  if (!s) return;
+  const wasOpen = sheetN === n;
+  sheetN = n;
+  if (!wasOpen) $('sheet').classList.remove('expanded');
+  renderSheet(n);
+  $('sheet').classList.add('open');
+  $('sheet').setAttribute('aria-hidden', 'false');
+  $('sheet').scrollTop = 0;
+  if (!cluster.hasLayer(markers.get(n))) render();
+  requestAnimationFrame(() => panToSheet(n));
+}
+function closeSheet() {
+  sheetN = null;
+  $('sheet').classList.remove('open', 'expanded');
+  $('sheet').setAttribute('aria-hidden', 'true');
+}
+function setExpanded(on) {
+  $('sheet').classList.toggle('expanded', on);
+  if (!on) $('sheet').scrollTop = 0;
+  setTimeout(() => sheetN != null && panToSheet(sheetN), 360);
+}
+$('sheet').addEventListener('click', e => {
+  const act = e.target.closest('[data-sact]')?.dataset.sact;
+  if (!act || sheetN == null) return;
+  const n = sheetN;
+  if (act === 'close') closeSheet();
+  else if (act === 'done') setDone(n, !done.has(n));
+  else if (act === 'list') { if (list.includes(n)) removeFromList(n); else addToList(n); }
+  else if (act === 'more') setExpanded(!$('sheet').classList.contains('expanded'));
+});
+// przeciąganie uchwytu: w górę = rozwiń, w dół = zwiń / zamknij, dotknięcie = przełącz
+(function sheetDrag() {
+  const g = $('sheetGrab');
+  let y0 = null, dy = 0;
+  g.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; try { g.setPointerCapture(e.pointerId); } catch {} });
+  g.addEventListener('pointermove', e => { if (y0 != null) dy = e.clientY - y0; });
+  g.addEventListener('pointerup', () => {
+    if (y0 == null) return;
+    const expanded = $('sheet').classList.contains('expanded');
+    if (Math.abs(dy) < 8) setExpanded(!expanded);
+    else if (dy < -30) setExpanded(true);
+    else if (dy > 30) { if (expanded) setExpanded(false); else closeSheet(); }
+    y0 = null;
+  });
+  g.addEventListener('pointercancel', () => { y0 = null; });
+})();
+map.on('click', closeSheet); // dotknięcie pustego miejsca na mapie zamyka rolkę
 
 // --- komunikaty ---
 let toastTimer = null;
@@ -1038,6 +1222,7 @@ $('addBtn').onclick = () => {
 };
 
 $('filterBtn').onclick = () => { // ikona listy w dolnym pasku
+  closeSheet();
   const wasOther = showAll || peekN != null;
   showAll = false; peekN = null;
   if (wasOther) render();
@@ -1143,15 +1328,7 @@ $('list').addEventListener('change', e => {
 });
 $('list').addEventListener('click', e => {
   const n = Number(e.target.dataset.rm);
-  if (!n) return;
-  list = list.filter(x => x !== n);
-  delete added[n];
-  delete tasks[n];
-  saveState();
-  pushOp({ t: 'rm', n });
-  listChanged = true;
-  render();
-  renderList();
+  if (n) removeFromList(n);
 });
 
 $('undoAll').onclick = () => {
@@ -1198,6 +1375,7 @@ function onPos(p) {
   userAcc.setLatLng(ll).setRadius(Math.max(userPos.acc || 0, 5));
   if (!map.hasLayer(userDot)) { userAcc.addTo(map); userDot.addTo(map); }
   if (centerPending) { centerPending = false; showOverview(); }
+  if (sheetN != null) updateSheetDist();
 }
 // Dwa widoki po dotknięciu strzałki:
 //  1) przegląd – Ty + sklepy do zrobienia z listy (bez listy: Ty + 5 najbliższych sklepów),
