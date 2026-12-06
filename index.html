@@ -26,6 +26,8 @@
     --shadow: 0 1px 6px rgba(0,0,0,.3); --overlay: rgba(0,0,0,.45);
     --attr-bg: rgba(255,255,255,.75);
     --blue: #007aff;
+    --bar: rgba(255,255,255,.78); --bar-line: rgba(0,0,0,.08);
+    --tab-on: rgba(200,16,46,.10); --tab-blue: rgba(0,122,255,.12);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -35,6 +37,8 @@
       --shadow: 0 1px 8px rgba(0,0,0,.6); --overlay: rgba(0,0,0,.6);
       --attr-bg: rgba(28,28,30,.75);
       --blue: #0a84ff;
+      --bar: rgba(44,44,46,.78); --bar-line: rgba(255,255,255,.12);
+      --tab-on: rgba(255,69,58,.18); --tab-blue: rgba(10,132,255,.2);
     }
     /* ciemna mapa: odwrócone kolory kafelków OpenStreetMap */
     .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
@@ -52,24 +56,31 @@
     padding: 6px 12px; border-radius: 16px; box-shadow: var(--shadow);
   }
   #status { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); }
-  #toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); left: 50%; transform: translateX(-50%); max-width: 90%; text-align: center; }
+  #toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); left: 50%; transform: translateX(-50%); max-width: 90%; text-align: center; }
   .pill.hide { display: none; }
-  #filterBtn {
-    top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px;
-    border: 0; font: inherit; font-weight: 600; color: #fff; background: var(--accent); cursor: pointer;
-  }
   .pin, .me { background: none; border: 0; }
 
-  #filterBtn { display: flex; align-items: center; gap: 7px; padding: 8px 14px; }
-  #filterBtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-
-  /* przycisk „moja pozycja" */
-  #locBtn {
-    top: calc(env(safe-area-inset-top, 0px) + 58px); right: 10px; width: 40px; height: 40px; padding: 0;
-    border: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%;
+  /* dolny pasek nawigacji w stylu iOS */
+  #tabbar {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 1000;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    display: flex; gap: 2px; padding: 6px; border-radius: 32px;
+    background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
+    box-shadow: 0 8px 28px rgba(0,0,0,.22), 0 0 0 .5px var(--bar-line);
   }
-  #locBtn svg { width: 22px; height: 22px; fill: none; stroke: var(--fg); stroke-width: 2; stroke-linejoin: round; }
-  #locBtn.on svg { fill: var(--blue); stroke: var(--blue); }
+  .tab {
+    position: relative; width: 64px; height: 50px; padding: 0; border: 0; border-radius: 26px; background: transparent;
+    color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .tab.on { color: var(--accent); background: var(--tab-on); }
+  #locBtn.on { color: var(--blue); background: var(--tab-blue); }
+  #locBtn.on svg { fill: var(--blue); }
+  #tabBadge {
+    position: absolute; top: 3px; right: 5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+    border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  }
 
   /* niebieska kropka z poświatą i okrąg dokładności */
   .me-dot {
@@ -114,7 +125,7 @@
   #info { margin-top: 6px; color: var(--muted); font-size: 13px; min-height: 1em; }
   #previewInfo { margin-top: 6px; font-size: 13px; color: var(--muted); max-height: 120px; overflow-y: auto; }
   #previewInfo .warn { color: var(--accent); }
-  .box.previewing #summary, .box.previewing #list, .box.previewing .bottom, .box.previewing .icon-btn, .box.previewing #shareMenu, .box.previewing .hint { display: none; }
+  .box.previewing #summary, .box.previewing #routeRow, .box.previewing #list, .box.previewing .bottom, .box.previewing .icon-btn, .box.previewing #shareMenu, .box.previewing .hint { display: none; }
   #summary { margin: 12px 0 4px; font-weight: 600; }
   #list { overflow-y: auto; flex: 1; min-height: 80px; border-top: 1px solid var(--line); }
   .item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -129,6 +140,27 @@
   .item .task { font-size: 13px; margin-top: 2px; }
   .item .warn { color: var(--accent); font-size: 12px; }
   .empty { color: var(--muted); padding: 12px 0; }
+  .sep { padding: 10px 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  #routeRow { margin-top: 8px; }
+  #routeRow button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #routeRow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  #searchModal, #routeModal { position: fixed; inset: 0; z-index: 2000; background: var(--overlay); display: flex; justify-content: center; padding: 12px; box-sizing: border-box; }
+  #searchModal { align-items: flex-start; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+  #routeModal { align-items: center; }
+  #searchModal .box, #routeModal .box { max-height: 100%; }
+  #searchInput {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; font: 16px system-ui, sans-serif;
+    background: var(--field); color: var(--fg); border: 1px solid var(--field-line); border-radius: 12px;
+  }
+  #searchResults { overflow-y: auto; margin-top: 8px; max-height: 50vh; }
+  .res { display: block; width: 100%; text-align: left; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font: inherit; cursor: pointer; }
+  .res .sub { color: var(--muted); font-size: 12px; }
+  .res .tag { float: right; font-size: 12px; font-weight: 600; color: var(--accent); }
+  .res .tag.ok { color: var(--ok); }
+  #routeLinks a { display: block; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--field); color: var(--fg); text-decoration: none; }
+  #routeLinks a b { color: var(--accent); }
+  #routeLinks a span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 
   /* nagłówek okna: tytuł + ikona udostępniania z rozwijanym menu */
   .head { display: flex; align-items: center; justify-content: space-between; position: relative; margin-bottom: 8px; }
@@ -182,8 +214,12 @@
 <body>
 <div id="status" class="pill">Ładowanie sklepów…</div>
 <div id="toast" class="pill hide"></div>
-<button id="filterBtn" class="pill">Lista sklepów</button>
-<button id="locBtn" class="pill" aria-label="Pokaż moją pozycję"><svg viewBox="0 0 24 24"><path d="M3.5 11 20.5 3.5 13 20.5 11 13z"/></svg></button>
+<nav id="tabbar" aria-label="Menu">
+  <button id="tabHome" class="tab" aria-label="Wszystkie sklepy"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2"/><path d="M6 9.8V20h4.2v-5.6h3.6V20H18V9.8"/></svg></button>
+  <button id="tabSearch" class="tab" aria-label="Szukaj sklepu"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+  <button id="filterBtn" class="tab" aria-label="Moja lista"><svg viewBox="0 0 24 24"><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><path d="M3.8 6.6l1.4 1.4 2.4-2.8M3.8 12.1l1.4 1.4 2.4-2.8M3.8 17.6l1.4 1.4 2.4-2.8"/></svg><span id="tabBadge" hidden></span></button>
+  <button id="locBtn" class="tab" aria-label="Moja pozycja"><svg viewBox="0 0 24 24"><path d="M3.5 11 20.5 3.5 13 20.5 11 13z"/></svg></button>
+</nav>
 <div id="map"></div>
 
 <div id="modal">
@@ -212,12 +248,33 @@
       </div>
     </div>
     <div id="summary"></div>
+    <div id="routeRow" class="row" hidden><button id="routeBtn" class="primary"><svg viewBox="0 0 24 24"><path d="M5 19a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM19 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/><path d="M7.5 16.5h6a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6H16.5"/></svg><span id="routeLabel">Trasa w Google Maps</span></button></div>
     <div id="list"></div>
     <div class="row bottom">
       <button id="undoAll">Odznacz wszystkie</button>
       <button id="clear">Wyczyść listę</button>
       <button id="close" class="primary">Zamknij</button>
     </div>
+  </div>
+</div>
+
+<div id="searchModal" hidden>
+  <div class="box">
+    <div class="head">
+      <h2>Szukaj sklepu</h2>
+      <button id="searchClose" class="icon-btn" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <input id="searchInput" type="search" placeholder="Numer sklepu, miasto lub ulica" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div id="searchResults"></div>
+  </div>
+</div>
+
+<div id="routeModal" hidden>
+  <div class="box">
+    <h2>Trasa w Google Maps</h2>
+    <div id="routeInfo" class="muted" style="margin-bottom:4px"></div>
+    <div id="routeLinks"></div>
+    <div class="row"><button id="routeClose" class="primary">Zamknij</button></div>
   </div>
 </div>
 
@@ -595,6 +652,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
+map.attributionControl.setPrefix(false);
 
 const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50 });
 map.addLayer(cluster);
@@ -602,8 +660,9 @@ map.addLayer(cluster);
 // pinezki: czerwona = do zrobienia, zielona = zrobiony
 const pinSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="38" viewBox="0 0 28 38"><path d="M14 1C7 1 1.5 6.5 1.5 13.5 1.5 23 14 37 14 37S26.5 23 26.5 13.5C26.5 6.5 21 1 14 1z" style="fill:${c}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
 const mkIcon = c => L.divIcon({ html: pinSvg(c), className: 'pin', iconSize: [28, 38], iconAnchor: [14, 37], popupAnchor: [0, -34] });
-const icons = { todo: mkIcon('var(--accent)'), done: mkIcon('var(--ok)') };
-const iconFor = n => (done.has(n) ? icons.done : icons.todo);
+const icons = { todo: mkIcon('var(--accent)'), done: mkIcon('var(--ok)'), other: mkIcon('#8e8e93') };
+// czerwona = do zrobienia, zielona = zrobiona, szara = sklep spoza mojej listy (widoczny po wybraniu „Wszystkie sklepy")
+const iconFor = n => (done.has(n) ? icons.done : (list.length && !list.includes(n) ? icons.other : icons.todo));
 
 const markers = new Map(); // numer sklepu -> marker
 const shopsByN = new Map(); // numer sklepu -> dane
@@ -628,22 +687,28 @@ function toggleDone(n) { // wywoływane z okienka sklepu
   if ($('modal').classList.contains('open')) renderList();
 }
 
-const ICON_LIST = '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.6 5M3.5 12l1.2 1.2L6.6 11M3.5 18l1.2 1.2L6.6 17"/></svg>';
-const ICON_PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+// Widok mapy: „Wszystkie sklepy" (showAll) albo tylko moja lista; peekN = pojedynczy sklep znaleziony wyszukiwarką
+let showAll = false, peekN = null;
 function updateButton() {
   const d = list.filter(n => done.has(n)).length;
-  const name = activeId ? 'Wspólna lista' : 'Moja lista';
-  const label = list.length ? `${name} ${d}/${list.length}` : (activeId ? 'Wspólna lista – dodaj sklepy' : 'Dodaj sklepy');
-  $('filterBtn').innerHTML = (list.length ? ICON_LIST : ICON_PLUS) + `<span>${label}</span>`;
+  const badge = $('tabBadge');
+  badge.hidden = !list.length;
+  badge.textContent = `${d}/${list.length}`;
+  const allVisible = !list.length || showAll;
+  $('tabHome').classList.toggle('on', allVisible && peekN == null);
+  $('filterBtn').classList.toggle('on', !allVisible);
   $('modalTitle').textContent = activeId ? 'Wspólna lista' : 'Moje sklepy';
 }
 
 function render() {
   cluster.clearLayers();
-  const visible = list.length
+  markers.forEach((m, n) => m.setIcon(iconFor(n)));
+  const base = (list.length && !showAll)
     ? list.map(n => markers.get(n)).filter(Boolean)
     : [...markers.values()];
-  cluster.addLayers(visible);
+  const peek = peekN != null ? markers.get(peekN) : null;
+  if (peek && !base.includes(peek)) base.push(peek);
+  cluster.addLayers(base);
   updateButton();
 }
 
@@ -657,7 +722,7 @@ function fitToList() {
 getShops().then(({ shops, stale, error }) => {
   for (const s of shops) {
     shopsByN.set(s.n, s);
-    markers.set(s.n, L.marker([s.lat, s.lng], { icon: iconFor(s.n) }).bindPopup(() => popupHtml(s)));
+    markers.set(s.n, L.marker([s.lat, s.lng], { icon: iconFor(s.n) }).bindPopup(() => popupHtml(s), { autoPanPaddingTopLeft: [16, 70], autoPanPaddingBottomRight: [16, 100] }));
   }
   loaded = true;
   render();
@@ -665,7 +730,7 @@ getShops().then(({ shops, stale, error }) => {
   try {
     if (!list.length && !localStorage.getItem('rossmann-hint-v1')) {
       localStorage.setItem('rossmann-hint-v1', '1');
-      toast('Dotknij „Dodaj sklepy" w prawym górnym rogu, aby wkleić numery swoich sklepów.');
+      toast('Dotknij ikony listy na dolnym pasku, aby wkleić numery swoich sklepów.');
     }
   } catch {}
   if (stale) {
@@ -689,6 +754,62 @@ document.addEventListener('visibilitychange', () => {
   markers.forEach((m, n) => m.setIcon(iconFor(n)));
   render();
   if ($('modal').classList.contains('open')) renderList();
+});
+
+// --- dolny pasek: Wszystkie sklepy, Szukaj ---
+$('tabHome').onclick = () => {
+  showAll = true; peekN = null;
+  map.closePopup();
+  render();
+  map.setView([52.0, 19.4], 6);
+};
+
+let searchIndex = null;
+const normQ = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+function runSearch(q) {
+  q = q.trim();
+  if (!q) return [];
+  if (!searchIndex) searchIndex = [...shopsByN.values()].map(s => ({ s, num: String(s.n), hay: normQ(`${s.city} ${s.street} ${s.zip}`) }));
+  let res;
+  if (/^\d+$/.test(q)) {
+    res = searchIndex.filter(x => x.num.startsWith(q)).sort((a, b) => (b.num === q) - (a.num === q) || a.s.n - b.s.n);
+  } else {
+    const tokens = normQ(q).split(/\s+/).filter(Boolean);
+    res = searchIndex.filter(x => tokens.every(t => x.hay.includes(t) || x.num.startsWith(t)))
+      .sort((a, b) => a.s.city.localeCompare(b.s.city, 'pl') || a.s.n - b.s.n);
+  }
+  return res.slice(0, 40).map(x => x.s);
+}
+function renderSearch() {
+  const q = $('searchInput').value;
+  if (!q.trim()) { $('searchResults').innerHTML = `<div class="empty">Wpisz numer sklepu, miasto albo ulicę${shopsByN.size ? ` (sklepów: ${shopsByN.size})` : ''}.</div>`; return; }
+  if (!loaded) { $('searchResults').innerHTML = '<div class="empty">Sklepy jeszcze się ładują…</div>'; return; }
+  const res = runSearch(q);
+  $('searchResults').innerHTML = res.length ? res.map(s => {
+    const tag = done.has(s.n) ? '<span class="tag ok">✓ zrobiony</span>' : (list.includes(s.n) ? '<span class="tag">na liście</span>' : '');
+    return `<button class="res" data-n="${s.n}">${tag}<b>${s.n}</b> · ${esc(s.city)}<div class="sub">${esc(s.street)}, ${esc(s.zip)}</div></button>`;
+  }).join('') : '<div class="empty">Nie znaleziono żadnego sklepu.</div>';
+}
+function closeSearch() { $('searchModal').hidden = true; $('tabSearch').classList.remove('on'); }
+$('tabSearch').onclick = () => {
+  $('searchModal').hidden = false;
+  $('tabSearch').classList.add('on');
+  $('searchInput').value = '';
+  renderSearch();
+  $('searchInput').focus();
+};
+$('searchInput').addEventListener('input', renderSearch);
+$('searchClose').onclick = closeSearch;
+$('searchModal').onclick = e => { if (e.target === $('searchModal')) closeSearch(); };
+$('searchResults').addEventListener('click', e => {
+  const n = Number(e.target.closest('.res')?.dataset.n);
+  const s = shopsByN.get(n), m = markers.get(n);
+  if (!s || !m) return;
+  closeSearch();
+  peekN = n;                       // pokaż ten sklep, nawet jeśli nie ma go na mojej liście
+  render();
+  map.setView([s.lat, s.lng], 16, { animate: false });
+  cluster.zoomToShowLayer(m, () => m.openPopup());
 });
 
 // --- komunikaty ---
@@ -844,11 +965,16 @@ let listChanged = false;
 function renderList() {
   const d = list.filter(n => done.has(n)).length;
   $('summary').textContent = list.length ? `Zrobione: ${d} z ${list.length}` : '';
+  const stops = routeStops();
+  $('routeRow').hidden = !stops.length;
+  $('routeLabel').textContent = `Trasa w Google Maps (${stops.length})`;
   if (!list.length) {
-    $('list').innerHTML = `<div class="empty">Lista jest pusta – na mapie widać wszystkie sklepy${markers.size ? ` (${markers.size})` : ''}. Dotknij „+" u góry, aby wkleić numery swoich sklepów.</div>`;
+    $('list').innerHTML = `<div class="empty">Lista jest pusta – na mapie widać wszystkie sklepy${markers.size ? ` (${markers.size})` : ''}. Dotknij „+" w nagłówku, aby wkleić numery swoich sklepów.</div>`;
     return;
   }
-  $('list').innerHTML = list.map(n => {
+  // zrobione sklepy przesuwają się na dół listy
+  const todoL = list.filter(n => !done.has(n)), doneL = list.filter(n => done.has(n));
+  const row = n => {
     const s = shopsByN.get(n);
     const missing = loaded && !s;
     const tk = tasks[n];
@@ -858,8 +984,41 @@ function renderList() {
       <label><input type="checkbox" data-n="${n}" ${done.has(n) ? 'checked' : ''}>
         <span class="txt"><span class="num">${n}</span><div class="addr">${esc(addr)}</div>${warn}${tk?.task ? `<div class="task">${esc(tk.task)}</div>` : ''}</span></label>
       <button class="rm" data-rm="${n}" aria-label="Usuń ${n}">✕</button></div>`;
-  }).join('');
+  };
+  $('list').innerHTML = todoL.map(row).join('') + (doneL.length ? `<div class="sep">Zrobione (${doneL.length})</div>` + doneL.map(row).join('') : '');
 }
+
+// --- trasa w Google Maps: wszystkie sklepy „do zrobienia" jako punkty jednej trasy ---
+// Google Maps przyjmuje w linku do 9 punktów pośrednich + cel (łącznie 10); dłuższa lista jest dzielona na części.
+// Punkty można potem dowolnie przestawiać już w Google Maps.
+const ROUTE_MAX = 10;
+const stopText = s => `Rossmann, ${s.street}, ${s.zip} ${s.city}`;
+function routeStops() { return list.filter(n => !done.has(n)).map(n => shopsByN.get(n)).filter(Boolean); }
+function gmapsLink(stops, origin) {
+  const q = new URLSearchParams({ api: '1', travelmode: 'driving', destination: stopText(stops[stops.length - 1]) });
+  if (origin) q.set('origin', stopText(origin)); // bez origin Google Maps zaczyna od Twojej aktualnej pozycji
+  if (stops.length > 1) q.set('waypoints', stops.slice(0, -1).map(stopText).join('|'));
+  return 'https://www.google.com/maps/dir/?' + q.toString();
+}
+function routeChunks(stops) {
+  const out = [];
+  for (let i = 0; i < stops.length; i += ROUTE_MAX) {
+    const part = stops.slice(i, i + ROUTE_MAX);
+    out.push({ stops: part, url: gmapsLink(part, i ? stops[i - 1] : null) }); // kolejna część startuje w ostatnim punkcie poprzedniej
+  }
+  return out;
+}
+$('routeBtn').onclick = () => {
+  const chunks = routeChunks(routeStops());
+  if (!chunks.length) return;
+  if (chunks.length === 1) { window.open(chunks[0].url, '_blank', 'noopener'); return; }
+  $('routeInfo').textContent = `Google Maps przyjmuje do ${ROUTE_MAX} punktów w jednym linku, więc trasa (${routeStops().length} sklepów) jest podzielona na części. Każda następna zaczyna się w ostatnim punkcie poprzedniej.`;
+  $('routeLinks').innerHTML = chunks.map((c, i) =>
+    `<a href="${c.url}" target="_blank" rel="noopener"><b>Część ${i + 1}</b> · ${c.stops.length} punktów<span>${c.stops.map(x => x.n).join(', ')}</span></a>`).join('');
+  $('routeModal').hidden = false;
+};
+$('routeClose').onclick = () => { $('routeModal').hidden = true; };
+$('routeModal').onclick = e => { if (e.target === $('routeModal')) $('routeModal').hidden = true; };
 
 // Pole do wklejania jest widoczne, gdy lista jest pusta; po dodaniu sklepów chowa się pod ikoną „+"
 let previewing = false, inputOpen = true;
@@ -877,13 +1036,16 @@ $('addBtn').onclick = () => {
   if (inputOpen) $('numbers').focus();
 };
 
-$('filterBtn').onclick = () => {
+$('filterBtn').onclick = () => { // ikona listy w dolnym pasku
+  const wasOther = showAll || peekN != null;
+  showAll = false; peekN = null;
+  if (wasOther) render();
   previewing = false;
   inputOpen = list.length === 0;
   applyStages();
   $('numbers').value = '';
   $('info').textContent = '';
-  listChanged = false;
+  listChanged = wasOther; // po zamknięciu okna mapa dopasuje się do sklepów z listy
   hideMenu();
   renderShare();
   renderList();
@@ -969,9 +1131,14 @@ $('confirm').onclick = () => {
   $('info').textContent = msg;
 };
 
+let reorderTimer = null;
 $('list').addEventListener('change', e => {
   const n = Number(e.target.dataset.n);
-  if (n) { setDone(n, e.target.checked); renderList(); }
+  if (!n) return;
+  setDone(n, e.target.checked);
+  e.target.closest('.item')?.classList.toggle('done', e.target.checked);
+  clearTimeout(reorderTimer);
+  reorderTimer = setTimeout(renderList, 350); // chwila na zobaczenie zaznaczenia, potem sklep przesuwa się na dół
 });
 $('list').addEventListener('click', e => {
   const n = Number(e.target.dataset.rm);
