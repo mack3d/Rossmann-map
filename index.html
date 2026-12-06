@@ -915,12 +915,7 @@ function renderSheet(n) {
       `<div class="hr ${i === now.dow ? 'today' : ''}"><span>${DAYS_PL[i]}</span><span>${v ? v.replace('-', ' – ') : 'zamknięte'}</span></div>`).join('');
   }
   if (s.cf && s.ct && warsawNow().date <= s.ct) more += `<div class="warnbox">Zamknięcie czasowe: ${fmtDatePl(s.cf)} – ${fmtDatePl(s.ct)}</div>`;
-  const tags = [s.cc ? 'Click &amp; Collect' : '', s.sg ? 'Scan &amp; Go' : ''].filter(Boolean);
-  more += `<h4>Informacje</h4><div class="hr"><span>Numer sklepu</span><span>${n}</span></div>`
-    + (s.r ? `<div class="hr"><span>Region</span><span>${esc(s.r)}</span></div>` : '')
-    + (tags.length ? `<div class="hr"><span>Usługi</span><span>${tags.join(' · ')}</span></div>` : '')
-    + `<div class="hr"><span>Pozycja</span><span>${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</span></div>`
-    + (s.u ? `<div style="margin-top:10px"><a class="ext" href="https://www.rossmann.pl${esc(s.u)}" target="_blank" rel="noopener">Strona sklepu na rossmann.pl ↗</a></div>` : '');
+  if (s.u) more += `<div style="margin-top:10px"><a class="ext" href="https://www.rossmann.pl${esc(s.u)}" target="_blank" rel="noopener">Strona sklepu na rossmann.pl ↗</a></div>`;
   $('sheetBody').innerHTML = `
     <div class="s-title"><span>Rossmann <b>nr ${n}</b></span><button class="s-x" data-sact="close" aria-label="Zamknij">✕</button></div>
     <div class="s-addr">${esc(s.street)}, ${esc(s.zip)} ${esc(s.city)}</div>
@@ -932,8 +927,8 @@ function renderSheet(n) {
       <button class="s-btn ok ${isDone ? 'on' : ''}" data-sact="done">${isDone ? 'Cofnij: zrobiony' : '✓ Zrobione'}</button>
       <button class="s-btn" data-sact="list">${onList ? 'Usuń z listy' : '＋ Do listy'}</button>
     </div>
-    <button class="s-link" data-sact="more"><span class="m1">Godziny i szczegóły ▾</span><span class="m2">Mniej ▴</span></button>
-    <div class="more">${more}</div>`;
+    ${more ? `<button class="s-link" data-sact="more"><span class="m1">${s.h ? 'Godziny otwarcia' : 'Więcej'} ▾</span><span class="m2">Mniej ▴</span></button>
+    <div class="more">${more}</div>` : ''}`;
 }
 function updateSheetDist() {
   const el = $('sheetDist'), s = shopsByN.get(sheetN);
