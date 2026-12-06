@@ -77,6 +77,7 @@
   .tab.on { color: var(--accent); background: var(--tab-on); }
   #locBtn.on { color: var(--blue); background: var(--tab-blue); }
   #locBtn.on svg { fill: var(--blue); }
+  #locBtn.on.ov svg { fill: none; }   /* obrys = widok „ja + sklepy", wypełniona = zbliżenie na mnie */
   #tabBadge {
     position: absolute; top: 3px; right: 5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
     border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
@@ -1196,8 +1197,48 @@ function onPos(p) {
   userDot.setLatLng(ll);
   userAcc.setLatLng(ll).setRadius(Math.max(userPos.acc || 0, 5));
   if (!map.hasLayer(userDot)) { userAcc.addTo(map); userDot.addTo(map); }
-  if (centerPending) { centerPending = false; map.setView(ll, Math.max(map.getZoom(), 15)); }
+  if (centerPending) { centerPending = false; showOverview(); }
 }
+// Dwa widoki po dotknięciu strzałki:
+//  1) przegląd – Ty + sklepy do zrobienia z listy (bez listy: Ty + 5 najbliższych sklepów),
+//  2) zbliżenie na Ciebie. Kolejne dotknięcia przełączają: przegląd → zbliżenie → wyłączenie.
+let locMode = 0; // 0 wyłączona, 1 przegląd, 2 zbliżenie
+const LOC_MIN_ZOOM = 7;
+const LOC_PAD_TL = [28, 72], LOC_PAD_BR = [28, 112];   // zapas na pasek stanu i dolny pasek
+const myLatLng = () => L.latLng(userPos.lat, userPos.lng);
+function overviewBounds() {
+  const me = myLatLng();
+  const nearestFirst = arr => arr.map(s => ({ s, d: me.distanceTo([s.lat, s.lng]) })).sort((a, b) => a.d - b.d).map(x => x.s);
+  const todo = routeStops();
+  const shops = todo.length ? todo : nearestFirst([...shopsByN.values()]).slice(0, 5);
+  let b = L.latLngBounds([me]);
+  shops.forEach(s => b.extend([s.lat, s.lng]));
+  // lista rozrzucona po całym kraju dałaby bezużyteczne oddalenie – wtedy pokazujemy tylko tyle najbliższych sklepów,
+  // ile mieści się w czytelnym widoku (szerokość ok. 300 km)
+  if (todo.length > 1 && map.getBoundsZoom(b, false, L.point(56, 184)) < LOC_MIN_ZOOM) {
+    b = L.latLngBounds([me]);
+    let first = true;
+    for (const s of nearestFirst(todo)) {
+      const nb = L.latLngBounds(b.getSouthWest(), b.getNorthEast()).extend([s.lat, s.lng]);
+      if (!first && map.getBoundsZoom(nb, false, L.point(56, 184)) < LOC_MIN_ZOOM) break;
+      b = nb; first = false;
+    }
+  }
+  return b;
+}
+function showOverview() {
+  locMode = 1;
+  $('locBtn').classList.add('ov');
+  map.fitBounds(overviewBounds(), { paddingTopLeft: LOC_PAD_TL, paddingBottomRight: LOC_PAD_BR, maxZoom: 16 });
+}
+function showCloseup() {
+  locMode = 2;
+  $('locBtn').classList.remove('ov');
+  map.setView(myLatLng(), 16);
+}
+const overviewOk = () => map.getBounds().contains(overviewBounds());
+const closeupOk = () => map.latLngToContainerPoint(myLatLng()).distanceTo(map.getSize().divideBy(2)) < 40 && map.getZoom() >= 15;
+
 // Okno z podpowiedzią, gdy lokalizacja nie działa (zablokowana zgoda, wyłączony GPS, przeglądarka w aplikacji)
 function showLocHelp(kind) {
   const host = esc(location.host);
@@ -1271,17 +1312,17 @@ function stopWatch() {
 }
 function stopTracking() {
   clearTimeout(locWatchdog);
-  tracking = false; centerPending = false; userPos = null;
+  tracking = false; centerPending = false; userPos = null; locMode = 0;
   stopWatch();
   map.removeLayer(userDot); map.removeLayer(userAcc);
-  $('locBtn').classList.remove('on');
+  $('locBtn').classList.remove('on', 'ov');
   try { localStorage.removeItem(LOC_KEY); } catch {}
 }
 function startTracking() {
   if (!('geolocation' in navigator)) { showLocHelp('unsupported'); return; }
   if (inAppBrowser) { showLocHelp('inapp'); return; }
-  tracking = true; centerPending = true; locHigh = true; locUserInitiated = true;
-  $('locBtn').classList.add('on');
+  tracking = true; centerPending = true; locHigh = true; locUserInitiated = true; locMode = 1;
+  $('locBtn').classList.add('on', 'ov');
   try { localStorage.setItem(LOC_KEY, '1'); } catch {}
   clearTimeout(locWatchdog);
   locWatchdog = setTimeout(() => { if (tracking && !userPos) { stopTracking(); showLocHelp('unavailable'); } }, 30000);
@@ -1290,10 +1331,10 @@ function startTracking() {
 $('locBtn').onclick = () => {
   if (tracking) {
     if (!userPos) { toast('Szukam Twojej pozycji…'); return; }
-    const me = L.latLng(userPos.lat, userPos.lng);
-    // drugie dotknięcie, gdy mapa jest już na Tobie, wyłącza lokalizację
-    if (map.latLngToContainerPoint(me).distanceTo(map.getSize().divideBy(2)) < 40) { stopTracking(); toast('Lokalizacja wyłączona'); return; }
-    map.setView(me, Math.max(map.getZoom(), 15));
+    // przegląd -> zbliżenie -> wyłączenie; jeśli mapa została przesunięta, najpierw wraca do bieżącego widoku
+    if (locMode === 1) { if (overviewOk()) showCloseup(); else showOverview(); }
+    else if (closeupOk()) { stopTracking(); toast('Lokalizacja wyłączona'); }
+    else showCloseup();
     return;
   }
   startTracking();
@@ -1307,7 +1348,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   if (localStorage.getItem(LOC_KEY) === '1' && navigator.permissions?.query) {
     navigator.permissions.query({ name: 'geolocation' }).then(r => {
-      if (r.state === 'granted') { tracking = true; $('locBtn').classList.add('on'); startWatch(); }
+      if (r.state === 'granted') { tracking = true; locMode = 1; $('locBtn').classList.add('on', 'ov'); startWatch(); }
     }).catch(() => {});
   }
 } catch {}
